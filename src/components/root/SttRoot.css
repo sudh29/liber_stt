@@ -1,15 +1,31 @@
+/* ========== Root Shell & Bounded Viewport Sizing (Fixes Bottom Cropping) ========== */
+
+body .workspace-split .workspace-leaf .workspace-leaf-content.liber-stt,
+body .workspace-leaf-content.liber-stt {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+}
+
 body .workspace-split .workspace-leaf .workspace-leaf-content .view-content.liber-stt,
 body .workspace-leaf-content .view-content.liber-stt,
 body .view-content.liber-stt,
 .view-content.liber-stt {
+	flex: 1 1 0;
+	height: auto;
+	max-height: 100%;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
 	padding: 0;
 	overflow: hidden;
 }
 
 .liber-stt-container {
+	flex: 1 1 0;
 	display: flex;
 	flex-direction: column;
-	height: 100%;
 	width: 100%;
 	min-height: 0;
 	padding: 0;
@@ -18,13 +34,28 @@ body .view-content.liber-stt,
 }
 
 .liber-stt .liber-stt-view-shell {
+	container: stt-shell / inline-size;
+	flex: 1 1 0;
 	display: flex;
 	flex-direction: column;
 	width: 100%;
-	height: 100%;
 	min-height: 0;
 	overflow: hidden;
 	position: relative;
+	background: radial-gradient(
+		circle at 50% 0%,
+		rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.1) 0%,
+		transparent 60%
+	);
+	transition: background 0.45s ease;
+}
+
+.liber-stt .liber-stt-view-shell.is-listening {
+	background: radial-gradient(
+		circle at 50% 10%,
+		rgba(220, 62, 62, 0.12) 0%,
+		transparent 62%
+	);
 }
 
 .liber-stt .liber-stt-nav-header-bar {
@@ -33,14 +64,14 @@ body .view-content.liber-stt,
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	padding: clamp(4px, 0.8vh, 8px) clamp(8px, 1.8vw, 14px);
+	padding: clamp(4px, 0.8dvh, 8px) clamp(8px, 2cqi, 14px);
 	border-bottom: 1px solid var(--background-modifier-border);
 	box-sizing: border-box;
 	z-index: 10;
 }
 
 .liber-stt .liber-stt-main-content {
-	flex: 1 1 auto;
+	flex: 1 1 0;
 	width: 100%;
 	min-height: 0;
 	display: flex;
@@ -87,31 +118,54 @@ body .view-content.liber-stt,
 	font-weight: 600;
 }
 
-.liber-stt .liber-stt-audio-preview {
-	width: 100%;
-	height: 40px;
-}
+/* ========== Prose-Native Clickable Word Timestamps ========== */
 
-.liber-stt .liber-stt-word-btn {
-	background: none;
+.liber-stt button.liber-stt-word-btn,
+button.liber-stt-word-btn {
+	appearance: none;
+	-webkit-appearance: none;
+	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
 	border: none;
-	padding: 0 1px;
+	padding: 1px 2px;
 	margin: 0;
+	height: auto;
 	min-width: 0;
 	min-height: 0;
 	font: inherit;
 	color: inherit;
 	line-height: inherit;
+	letter-spacing: inherit;
 	cursor: pointer;
-	border-radius: 3px;
+	border-radius: 4px;
 	display: inline;
+	vertical-align: baseline;
+	transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.liber-stt .liber-stt-word-btn:hover {
-	background: var(--background-modifier-hover);
+.liber-stt button.liber-stt-word-btn:hover,
+button.liber-stt-word-btn:hover {
+	background-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.16);
 }
 
-.liber-stt .liber-stt-word-btn.is-playing {
-	background: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.25);
+.liber-stt button.liber-stt-word-btn.is-playing,
+button.liber-stt-word-btn.is-playing {
+	background-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.28);
 	color: var(--text-normal);
+}
+
+.liber-stt button.liber-stt-word-btn:focus-visible,
+button.liber-stt-word-btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.liber-stt *,
+	.liber-stt *::before,
+	.liber-stt *::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+	}
 }

@@ -3,6 +3,7 @@ import { formatLanguageDisplayName } from "@/constants";
 import type { DictationHistoryEntry, DictationSnapshot } from "@/types";
 import { t } from "@/utils/i18n/i18n";
 import { copyTextToClipboard } from "@/utils/ui/clipboard";
+import { AudioPlayerBar } from "@/components/shared/AudioPlayerBar";
 import { TimestampedTranscript } from "./TimestampedTranscript";
 import "./TranscribeView.css";
 
@@ -112,13 +113,11 @@ export function TranscribeView({
 						<span>{snapshot.statusDetail}</span>
 					</div>
 					{snapshot.audioPreviewUrl ? (
-						<audio
-							ref={audioRef}
-							controls
-							playsInline
-							className="liber-stt-audio-preview"
+						<AudioPlayerBar
 							src={snapshot.audioPreviewUrl}
-							onTimeUpdate={(e) => setActiveTimeSec(e.currentTarget.currentTime)}
+							durationHintSec={snapshot.durationSec}
+							audioRef={audioRef}
+							onTimeUpdate={setActiveTimeSec}
 							onEnded={() => setActiveTimeSec(null)}
 						/>
 					) : null}

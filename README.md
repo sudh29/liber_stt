@@ -2,15 +2,15 @@
 
 <div align="center">
     <p>
-        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.0.0-7f6df2?logo=obsidian" alt="Version 1.0.0"></a>
+        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.0-7f6df2?logo=obsidian" alt="Version 1.5.0"></a>
         <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-v1.13.4%2B-purple?logo=obsidian" alt="Obsidian minAppVersion: v1.13.4+"></a>
         <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
         <a href="https://github.com/sudh29/liber_stt/actions/workflows/lint.yml"><img src="https://github.com/sudh29/liber_stt/actions/workflows/lint.yml/badge.svg" alt="Node.js CI"></a>
         <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Android%20%7C%20iPadOS-informational" alt="Platforms: Linux | Android | iPadOS">
         <img src="https://img.shields.io/badge/TinyASR%20WASM-ABI%20v10%20%7C%20100%25%20Local-6d28d9" alt="TinyASR WASM ABI v10 | 100% Local">
         <img src="https://img.shields.io/badge/languages-38%20packs%20%7C%2075%20languages-0ea5e9" alt="Languages: 38 packs | 75 languages">
-        <img src="https://img.shields.io/badge/tests-77%20passed-brightgreen" alt="Tests: 77 passed">
-        <img src="https://img.shields.io/badge/coverage-91.05%25%20stmts-brightgreen" alt="Coverage: 91.05% stmts">
+        <img src="https://img.shields.io/badge/tests-79%20passed-brightgreen" alt="Tests: 79 passed">
+        <img src="https://img.shields.io/badge/coverage-90.36%25%20stmts-brightgreen" alt="Coverage: 90.36% stmts">
         <img src="https://img.shields.io/badge/toolchain-Vite%2B%20%7C%20Oxc-orange" alt="Toolchain: Vite+ | Oxc">
     </p>
     <p>A privacy-first, 100% on-device Speech-to-Text dictation and audio transcription plugin embedded directly in the Obsidian sidebar. Powered by Telegram's TinyASR running locally inside a single-threaded WebAssembly worker with zero cloud API keys, zero background telemetry, and cross-platform parity across Desktop Linux, Android, and iPadOS.</p>
@@ -22,7 +22,7 @@
 
 ## 📑 Table of Contents
 
-- [✨ What's New in v1.0.0](#-whats-new-in-v100)
+- [✨ What's New in v1.5.0](#-whats-new-in-v150)
 - [📱 Platform Compatibility Matrix](#-platform-compatibility-matrix)
 - [🚀 Quick Start](#-quick-start)
 - [📦 Installation](#-installation)
@@ -37,9 +37,17 @@
 
 ---
 
-## ✨ What's New in v1.0.0
+## ✨ What's New in v1.5.0
 
-Liber Speech-to-Text v1.0.0 delivers local, private voice dictation and file transcription directly inside Obsidian without relying on external cloud endpoints:
+Liber Speech-to-Text **v1.5.0** modernizes the UI with Material 3 inspiration, eliminates bottom viewport cropping across Obsidian panes, and puts full control over audio clip storage directly inside the sidebar:
+
+- **📐 Zero-Crop Bounded & Responsive Layout**: Constrained `.view-content.liber-stt` with `flex: 1 1 0`, `min-height: 0`, internal scrollable viewports, desktop status-bar + `env(safe-area-inset-bottom)` clearance, CSS Container Queries (`@container stt-shell (inline-size < 300px)`), and compact short-pane rules for Desktop, Android, and iPadOS.
+- **🎨 Modern Material 3 Controls & Prose Transcripts**: Replaced native `<audio controls>` with custom [`AudioPlayerBar`](src/components/shared/AudioPlayerBar.tsx) (range scrubber, elapsed/duration readout, `1x`–`2x` speed cycle, quick save/download/discard actions), overrode global Obsidian button chrome on word timestamps so transcripts read as natural prose, added ambient listening aura + elevated record FAB + compact Language/Mic/Mode header strip, and added `All` / `Installed` / `Not installed` filter chips in [`ModelsView`](src/components/stt/ModelsView.tsx).
+- **💾 Transparent Sidebar Audio Storage**: Privacy-first default (`Temporary` / `saveAudioClips: false`) with a one-click sidebar `Auto-save` / `Temporary` pill toggle, clickable vault `Folder:` selector backed by [`FolderSuggestModal`](src/components/modal/FolderSuggestModal.ts) + inline custom path edit, `Embed link` toggle (`![[clip.wav]]`), and explicit `Save to vault`, `Download WAV`, and `Discard audio` controls after capture.
+
+### Foundation (v1.0.0 Core)
+
+Liber Speech-to-Text delivers local, private voice dictation and file transcription directly inside Obsidian without relying on external cloud endpoints:
 
 - 🧠 **Inlined TinyASR WebAssembly Engine (ABI v10)**: Bundles compressed single-threaded `tinyasr.wasm` (SIMD128) and `tinyasr-relaxed.wasm` (Relaxed SIMD) inside `main.js`, validating hardware SIMD support automatically with zero `SharedArrayBuffer` / COOP/COEP header dependencies.
 - 🎙️ **3-Tier Cross-Platform Audio Capture**: Preserves synchronous iPadOS/iOS `WKWebView` user-gesture chains and steps gracefully across `AudioWorklet` (Blob URL), `AudioWorklet` (Base64 Data URI), and `ScriptProcessorNode`, complete with 3-tap anti-aliased 16 kHz resampling and automatic silent-mic recovery.
@@ -154,7 +162,7 @@ All settings use Obsidian 1.13+'s declarative `getSettingDefinitions()` API so e
 
 | Setting | Default | Description |
 | :--- | :--- | :--- |
-| **Default dictation language** | `auto` (Auto-detect) | Language pack / dialect code or automatic `tinylid` detection |
+| **Default dictation language** | `en` | Language pack / dialect code or `auto` for automatic `tinylid` detection |
 | **Selected TinyASR model pack** | `en-ru-uk.tzf` | Active `.tzf` acoustic/ASR pack |
 | **Editor insertion mode** | `live-cursor` | `Live cursor streaming`, `Finalized sentences only`, or `Manual` |
 | **Smart spacing** | `true` | Inserts spaces cleanly around existing cursor text and punctuation |
@@ -165,9 +173,9 @@ All settings use Obsidian 1.13+'s declarative `getSettingDefinitions()` API so e
 | **Microphone device** | `default` | Preferred `audioinput` device ID or system default |
 | **Daily note heading** | `## 🎙️ Voice notes` | Heading under which 1-click Daily Note exports are inserted |
 | **Keep screen awake** | `true` | Acquires Screen Wake Lock during active dictation on supported devices |
-| **Save recorded WAV clips** | `false` | Saves captured dictation audio clips into a vault folder |
-| **Audio clips folder** | `Voice notes` | Destination vault folder when WAV clip archiving is enabled |
-| **Embed saved audio link** | `false` | Inserts `![[clip.wav]]` alongside notes when WAV saving is enabled |
+| **Save recorded WAV clips** | `false` | Saves captured dictation audio clips automatically (`Temporary` by default; toggleable in the sidebar) |
+| **Audio clips folder** | `Voice Notes` | Destination vault folder for saved WAV clips (configurable via sidebar folder picker or settings) |
+| **Embed saved audio link** | `true` | Inserts `![[clip.wav]]` into Daily Notes when saved audio exists |
 | **Decoding beam width** | `1` (Greedy) | `1` (fastest streaming) or `4` (highest accuracy beam search) |
 | **Low CPU mode** | `false` | Reduces TinyASR inference work for slower mobile CPUs |
 | **Prefer Relaxed SIMD WASM** | `true` | Uses `tinyasr-relaxed.wasm` when `WebAssembly.validate()` succeeds |
@@ -204,7 +212,7 @@ flowchart LR
 1. **Microphone & Audio Capture ([`src/audio/`](src/audio/index.ts))**: `PlatformCapabilities`, `Resampler`, `AudioCaptureAdapter`, `AudioFileDecoder`.
 2. **TinyASR WASM & Storage ([`src/inference/`](src/inference/index.ts))**: `TinyAsrWasmBindings`, `TinyAsrWorkerScript`, `TinyAsrEngine`, `ModelStorageService`.
 3. **Obsidian Editor & Services ([`src/editor/`](src/editor/index.ts), [`src/services/`](src/services/index.ts))**: `EditorIntegrationService`, `DailyNoteExportService`, `ContextBiasService`, `TranscriptFormatter`, `DictationController`, `DictationHistoryService`, `WakeLockService`, `ViewSetupService`.
-4. **UI & Settings ([`src/views/`](src/views/SttSidebarView.ts), [`src/components/`](src/components/index.ts), [`src/settings/`](src/settings/SettingTab.ts))**: `SttSidebarView`, `SttRoot`, `DictationView`, `TranscribeView`, `ModelsView`, `TimestampedTranscript`, `ConfirmModal`, `AudioFileSuggestModal`, `SttSettingTab`.
+4. **UI & Settings ([`src/views/`](src/views/SttSidebarView.ts), [`src/components/`](src/components/index.ts), [`src/settings/`](src/settings/SettingTab.ts))**: `SttSidebarView`, `SttRoot`, `DictationView`, `TranscribeView`, `ModelsView`, `AudioPlayerBar`, `TimestampedTranscript`, `ConfirmModal`, `AudioFileSuggestModal`, `FolderSuggestModal`, `SttSettingTab`.
 
 ### Prerequisites
 - Node.js **22.x** or **24.x** (`vite-plus` requires `^22.18.0 || ^24.11.0 || >=26.0.0`)
@@ -244,8 +252,8 @@ npm run build
 - **Language**: TypeScript 5.8+ (`strictNullChecks`, `noImplicitAny`, `noUncheckedIndexedAccess`)
 - **UI Framework**: React 18 & scoped CSS isolation (`.liber-stt`)
 - **Toolchain & Linter**: **Vite+** (`vp`) + **ESLint 9** (`eslint-plugin-obsidianmd`)
-- **Test Runner**: **Vitest 5** via `vp test run --coverage` (**17 suites, 77 passing tests**, **91.05%** statements / **75.77%** branches / **90.2%** functions / **93.14%** lines, plus real `node:worker_threads` + `tinyasr.wasm` verification)
-- **Bundler & Size Guard**: **esbuild** compressing inlined WASM (~1.01 MB `main.js` / 2.00 MB limit, ~13.96 KB `styles.css` / 120 KB limit) audited by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs)
+- **Test Runner**: **Vitest 5** via `vp test run --coverage` (**17 suites, 79 passing tests**, **90.36%** statements / **75.35%** branches / **87.61%** functions / **92.49%** lines, plus real `node:worker_threads` + `tinyasr.wasm` verification)
+- **Bundler & Size Guard**: **esbuild** compressing inlined WASM (~1.02 MB `main.js` / 2.00 MB limit, ~24.50 KB `styles.css` / 120 KB limit) audited by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs)
 
 ---
 

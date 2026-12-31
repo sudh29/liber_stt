@@ -409,6 +409,41 @@ describe("DictationController extended workflows", () => {
 		await controller.toggleDictation();
 		expect(missingCb).toHaveBeenCalled();
 
+		// Test explicit saveRecordedAudioToVault (deduplicated) + Daily Note embed + discardRecordedAudio
+		expect(await controller.saveRecordedAudioToVault()).toBeNull();
+		const internals = controller as unknown as { recordedChunks: Float32Array[] };
+		internals.recordedChunks = [new Float32Array(1600).fill(0.1)];
+		plugin.settings.audioClipsFolder = "Saved Clips";
+		plugin.settings.embedAudioLink = true;
+		(controller as unknown as { patchSnapshot: (p: Record<string, unknown>) => void }).patchSnapshot({
+			hasRecordedAudio: true,
+			audioPreviewUrl: "blob:test-audio",
+			fullText: "Important voice memo.",
+		});
+
+		const saved = await controller.saveRecordedAudioToVault();
+		expect(saved?.path).toMatch(/^Saved Clips\/dictation-.*\.wav$/);
+		expect(controller.getSnapshot().savedAudioVaultPath).toBe(saved?.path);
+
+		// Calling saveRecordedAudioToVault again returns existing file without duplicating
+		const savedAgain = await controller.saveRecordedAudioToVault();
+		expect(savedAgain?.path).toBe(saved?.path);
+
+		// Daily note append embeds the saved audio link automatically
+		const dailyNote = await controller.appendCurrentTranscriptToDailyNote();
+		expect(dailyNote).toBeTruthy();
+		if (dailyNote && saved) {
+			const body = await app.vault.read(dailyNote);
+			expect(body).toContain(saved.path);
+		}
+
+		// Discarding audio releases preview + buffer while preserving text
+		controller.discardRecordedAudio();
+		expect(controller.getSnapshot().hasRecordedAudio).toBe(false);
+		expect(controller.getSnapshot().audioPreviewUrl).toBeNull();
+		expect(controller.getSnapshot().savedAudioVaultPath).toBeNull();
+		expect(controller.getSnapshot().fullText).toBe("Important voice memo.");
+
 		await controller.dispose();
 		vi.restoreAllMocks();
 	});

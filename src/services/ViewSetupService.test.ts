@@ -47,7 +47,7 @@ describe("UI Utilities & ViewSetupService", () => {
 
 	it("mounts SttRoot inside Obsidian leaf container via ViewSetupService and falls back without view-header", async () => {
 		const app = new App();
-		const plugin = new LiberSttPlugin(app as any, { id: "liber-stt", version: "1.0.0" });
+		const plugin = new LiberSttPlugin(app as any, { id: "liber-stt", version: "1.5.0" });
 		await plugin.onload();
 
 		const leaf = app.workspace.getRightLeaf(false);

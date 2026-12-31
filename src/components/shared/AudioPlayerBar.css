@@ -1,0 +1,230 @@
+/* ========== Compact Material 3 Audio Player Bar (Inspired by Liber Music) ========== */
+
+.liber-stt .liber-stt-hidden-audio {
+	display: none;
+}
+
+.liber-stt .liber-stt-player-card {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: var(--radius-m, 12px);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+	flex-shrink: 0;
+}
+
+.liber-stt .liber-stt-player-main {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.liber-stt button.liber-stt-player-play-btn {
+	flex: 0 0 auto;
+	width: 32px;
+	height: 32px;
+	min-width: 32px;
+	min-height: 32px;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	box-shadow: 0 3px 10px rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.35);
+	cursor: pointer;
+	transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease;
+}
+
+.liber-stt button.liber-stt-player-play-btn:hover {
+	transform: scale(1.07);
+	filter: brightness(1.08);
+}
+
+.liber-stt button.liber-stt-player-play-btn:active {
+	transform: scale(0.94);
+}
+
+.liber-stt button.liber-stt-player-play-btn svg {
+	width: 15px;
+	height: 15px;
+}
+
+.liber-stt .liber-stt-player-scrubber {
+	flex: 1 1 auto;
+	min-width: 60px;
+	display: flex;
+	align-items: center;
+}
+
+/* Native <input type="range"> styled per Modern Web Guidance slider specification */
+.liber-stt input[type="range"].liber-stt-range-slider {
+	--slider-track-size: 4px;
+	--slider-thumb-size: 12px;
+	--slider-track-radius: 999px;
+	--slider-track-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+	--slider-fill-color: var(--interactive-accent);
+	--slider-progress: 0%;
+
+	appearance: none;
+	-webkit-appearance: none;
+	width: 100%;
+	height: 24px;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	cursor: pointer;
+	touch-action: none;
+}
+
+.liber-stt input[type="range"].liber-stt-range-slider::-webkit-slider-runnable-track {
+	height: var(--slider-track-size);
+	border: 0;
+	border-radius: var(--slider-track-radius);
+	background: linear-gradient(
+		to right,
+		var(--slider-fill-color) var(--slider-progress),
+		var(--slider-track-color) var(--slider-progress)
+	);
+}
+
+.liber-stt input[type="range"].liber-stt-range-slider::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: var(--slider-thumb-size);
+	height: var(--slider-thumb-size);
+	margin-top: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+	border-radius: 50%;
+	border: 2px solid var(--text-on-accent, #ffffff);
+	background: var(--slider-fill-color);
+	box-shadow: 0 1px 6px rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.45);
+	transition: transform 0.12s ease;
+}
+
+.liber-stt input[type="range"].liber-stt-range-slider:hover::-webkit-slider-thumb {
+	transform: scale(1.2);
+}
+
+.liber-stt input[type="range"].liber-stt-range-slider::-moz-range-track {
+	height: var(--slider-track-size);
+	border: 0;
+	border-radius: var(--slider-track-radius);
+	background: var(--slider-track-color);
+}
+
+.liber-stt input[type="range"].liber-stt-range-slider::-moz-range-progress {
+	height: var(--slider-track-size);
+	border-radius: var(--slider-track-radius);
+	background: var(--slider-fill-color);
+}
+
+.liber-stt input[type="range"].liber-stt-range-slider::-moz-range-thumb {
+	width: var(--slider-thumb-size);
+	height: var(--slider-thumb-size);
+	border-radius: 50%;
+	border: 2px solid var(--text-on-accent, #ffffff);
+	background: var(--slider-fill-color);
+}
+
+.liber-stt input[type="range"].liber-stt-range-slider:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+.liber-stt .liber-stt-player-time {
+	flex: 0 0 auto;
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.liber-stt button.liber-stt-player-speed-btn {
+	flex: 0 0 auto;
+	height: 24px;
+	min-height: 24px;
+	min-width: 34px;
+	padding: 0 7px;
+	font-size: 11px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	border-radius: 999px;
+	background: var(--background-modifier-hover);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.liber-stt button.liber-stt-player-speed-btn:hover {
+	color: var(--text-normal);
+}
+
+.liber-stt .liber-stt-player-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding-top: 6px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.liber-stt .liber-stt-saved-chip {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--text-success, #2ea043);
+	background: rgba(46, 160, 67, 0.14);
+	border-radius: 999px;
+	padding: 3px 9px;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.liber-stt button.liber-stt-chip-btn {
+	height: 26px;
+	min-height: 26px;
+	padding: 2px 10px;
+	font-size: 11px;
+	font-weight: 500;
+	border-radius: 999px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	box-shadow: none;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.liber-stt button.liber-stt-chip-btn.is-accent {
+	border-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.45);
+	background: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.14);
+	color: var(--interactive-accent);
+}
+
+.liber-stt button.liber-stt-chip-btn.is-muted {
+	color: var(--text-muted);
+}
+
+@media (pointer: coarse) {
+	.liber-stt button.liber-stt-player-play-btn {
+		width: 40px;
+		height: 40px;
+		min-width: 44px;
+		min-height: 44px;
+	}
+	.liber-stt button.liber-stt-player-speed-btn,
+	.liber-stt button.liber-stt-chip-btn {
+		min-height: 36px;
+	}
+}

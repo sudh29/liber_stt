@@ -142,6 +142,7 @@ export interface DictationSnapshot {
 	lastRtf: number | null;
 	hasRecordedAudio: boolean;
 	audioPreviewUrl: string | null;
+	savedAudioVaultPath: string | null;
 	availableMicrophones: MicrophoneDeviceSummary[];
 	errorMessage: string | null;
 }

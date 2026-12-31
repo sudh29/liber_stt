@@ -58,13 +58,22 @@ export function ModelsView({
 	onVerifyIntegrity,
 }: ModelsViewProps) {
 	const [query, setQuery] = React.useState("");
+	const [filterMode, setFilterMode] = React.useState<"all" | "installed" | "available">("all");
 	const [integrityReport, setIntegrityReport] = React.useState<ModelIntegrityReport | null>(null);
 	const importInputRef = React.useRef<HTMLInputElement>(null);
 
+	const installedPackCount = React.useMemo(
+		() => TINYASR_MODELS.filter((m) => installedModels.has(m.file)).length,
+		[installedModels]
+	);
+
 	const filteredModels = React.useMemo(() => {
 		const q = query.trim().toLowerCase();
-		if (!q) return TINYASR_MODELS;
 		return TINYASR_MODELS.filter((m) => {
+			const installed = installedModels.has(m.file);
+			if (filterMode === "installed" && !installed) return false;
+			if (filterMode === "available" && installed) return false;
+			if (!q) return true;
 			if (m.name.toLowerCase().includes(q) || m.file.toLowerCase().includes(q)) return true;
 			return m.langs.some(
 				(code) =>
@@ -72,7 +81,7 @@ export function ModelsView({
 					formatLanguageDisplayName(code).toLowerCase().includes(q)
 			);
 		});
-	}, [query]);
+	}, [query, filterMode, installedModels]);
 
 	const isDownloadingAny = Boolean(downloadProgress);
 
@@ -198,6 +207,33 @@ export function ModelsView({
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 					/>
+				</div>
+
+				<div className="liber-stt-filter-chips" role="group" aria-label="Filter language packs">
+					<button
+						type="button"
+						className={filterMode === "all" ? "is-active" : ""}
+						aria-pressed={filterMode === "all"}
+						onClick={() => setFilterMode("all")}
+					>
+						All ({TINYASR_MODELS.length})
+					</button>
+					<button
+						type="button"
+						className={filterMode === "installed" ? "is-active" : ""}
+						aria-pressed={filterMode === "installed"}
+						onClick={() => setFilterMode("installed")}
+					>
+						Installed ({installedPackCount})
+					</button>
+					<button
+						type="button"
+						className={filterMode === "available" ? "is-active" : ""}
+						aria-pressed={filterMode === "available"}
+						onClick={() => setFilterMode("available")}
+					>
+						Not installed
+					</button>
 				</div>
 
 				<ul className="liber-stt-model-list">
