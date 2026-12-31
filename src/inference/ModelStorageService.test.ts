@@ -2,10 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { gzipSync } from "fflate";
 import * as obsidian from "obsidian";
 import { App, Plugin } from "obsidian";
+import { gunzipBytes } from "@/utils/gzip";
+import { sanitizePluginSubdir, sanitizeVaultFolderPath } from "@/utils/path";
 import { ModelStorageService, validateModelMagic } from "./ModelStorageService";
 
+function makeMockVadBytes(): Uint8Array {
+	const buf = new Uint8Array(32).fill(7);
+	buf[0] = 0x08;
+	buf[1] = 0x08;
+	return buf;
+}
+
 describe("ModelStorageService", () => {
-	it("validates TZF and TPAR magic headers and rejects corrupt files", () => {
+	it("validates TZF, TPAR, TLID, and ONNX headers and rejects corrupt files", () => {
 		const validTzf = new Uint8Array(32);
 		validTzf.set(new TextEncoder().encode("TZF7"));
 		expect(() => validateModelMagic("en-ru-uk.tzf", validTzf)).not.toThrow();
@@ -17,6 +26,16 @@ describe("ModelStorageService", () => {
 		const validTpar = new Uint8Array(32);
 		validTpar.set(new TextEncoder().encode("TPAR4"));
 		expect(() => validateModelMagic("tinypar.tpar", validTpar)).not.toThrow();
+
+		const validTlid = new Uint8Array(32);
+		validTlid.set(new TextEncoder().encode("TLID\x01\x00\x00\x00"));
+		expect(() => validateModelMagic("tinylid.bin", validTlid)).not.toThrow();
+
+		const htmlPayload = new Uint8Array(32);
+		htmlPayload.set(new TextEncoder().encode("<html>error</html>"));
+		expect(() => validateModelMagic("tinylid.bin", htmlPayload)).toThrow(/Invalid tinylid/);
+		expect(() => validateModelMagic("silero_vad.onnx", htmlPayload)).toThrow(/Invalid ONNX/);
+		expect(() => validateModelMagic("silero_vad.onnx", makeMockVadBytes())).not.toThrow();
 	});
 
 	it("saves gzipped models unpacked to vault adapter, reads, lists, and deletes them", async () => {
@@ -46,7 +65,7 @@ describe("ModelStorageService", () => {
 		const plugin = new Plugin(app as any, { id: "liber-stt" });
 		const storage = new ModelStorageService(app as any, plugin as any);
 
-		const rawVad = new Uint8Array(32).fill(7);
+		const rawVad = makeMockVadBytes();
 		const gzVad = gzipSync(rawVad);
 
 		const fetchMock = vi
@@ -161,6 +180,49 @@ describe("ModelStorageService", () => {
 		await expect(
 			storage.downloadModel("tinypar.tpar", { mirror: "custom", customMirrorUrl: "  " })
 		).rejects.toThrow();
+
+		// Non-HTTPS custom mirror URL is rejected before any network request
+		const blockedFetch = vi.fn();
+		vi.stubGlobal("fetch", blockedFetch);
+		await expect(
+			storage.downloadModel("tinypar.tpar", {
+				mirror: "custom",
+				customMirrorUrl: "http://127.0.0.1:8080/models",
+			})
+		).rejects.toThrow(/HTTPS/i);
+		expect(blockedFetch).not.toHaveBeenCalled();
+
+		// Path traversal, home/drive prefixes, and control characters in folder/file names are blocked
+		(plugin as unknown as { settings: { modelsSubdir: string } }).settings = {
+			modelsSubdir: "../../escape",
+		};
+		expect(() => storage.getModelsDirectory()).toThrow(/traversal/i);
+		(plugin as unknown as { settings: { modelsSubdir: string } }).settings = {
+			modelsSubdir: "models",
+		};
+		expect(() => storage.getModelPath("..")).toThrow(/Invalid model filename/);
+		expect(() => sanitizePluginSubdir("/absolute")).toThrow(/relative/i);
+		expect(() => sanitizeVaultFolderPath("Notes/../../secrets")).toThrow(/traversal/i);
+		expect(() => sanitizeVaultFolderPath("~/home")).toThrow(/inside the Obsidian vault/i);
+		expect(() => sanitizeVaultFolderPath("bad\x00path")).toThrow(/control/i);
+		expect(sanitizeVaultFolderPath("/", "Voice Notes")).toBe("");
+
+		// Bounded gzip & raw payload decompression blocks oversized/bomb payloads (both DecompressionStream & fflate fallback)
+		const oversizedRaw = new Uint8Array(4096).fill(65);
+		await expect(gunzipBytes(oversizedRaw, 1024)).rejects.toThrow(/safety limit/i);
+		const bombGz = gzipSync(oversizedRaw);
+		await expect(gunzipBytes(bombGz, 1024)).rejects.toThrow(/safety limit/i);
+
+		const originalDS = globalThis.DecompressionStream;
+		vi.stubGlobal("DecompressionStream", undefined);
+		try {
+			const smallGz = gzipSync(new Uint8Array(128).fill(42));
+			const unpackedFallback = await gunzipBytes(smallGz, 1024);
+			expect(unpackedFallback.byteLength).toBe(128);
+			await expect(gunzipBytes(bombGz, 1024)).rejects.toThrow(/safety limit/i);
+		} finally {
+			vi.stubGlobal("DecompressionStream", originalDS);
+		}
 
 		// Deleting non-existent model is a safe no-op
 		await expect(storage.deleteModel("missing-pack.tzf")).resolves.toBeUndefined();

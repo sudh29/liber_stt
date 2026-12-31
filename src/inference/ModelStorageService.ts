@@ -15,7 +15,8 @@ import type {
 	ModelMirrorSource,
 	StorageQuotaCheck,
 } from "@/types";
-import { gunzipBytes } from "@/utils/gzip";
+import { DEFAULT_MAX_GUNZIP_BYTES, gunzipBytes } from "@/utils/gzip";
+import { sanitizeModelFilename, sanitizePluginSubdir } from "@/utils/path";
 
 const METADATA_FILENAME = "models-meta.json";
 
@@ -46,33 +47,55 @@ async function computeSha256Hex(bytes: Uint8Array): Promise<string | undefined> 
 	}
 }
 
+function isValidOnnxProtoHeader(bytes: Uint8Array): boolean {
+	const first = bytes[0] ?? 0;
+	const second = bytes[1] ?? 0;
+	if (first === 0x08) {
+		return second >= 1 && second <= 64;
+	}
+	return (
+		first === 0x12 ||
+		first === 0x1a ||
+		first === 0x22 ||
+		first === 0x28 ||
+		first === 0x32 ||
+		first === 0x3a
+	);
+}
+
 /**
- * Validates unpacked TinyASR / helper model magic headers before writing to disk.
+ * Validates unpacked TinyASR / helper model magic headers and size bounds before writing to disk.
  */
 export function validateModelMagic(file: string, bytes: Uint8Array): void {
 	if (bytes.byteLength < 16) {
 		throw new Error(`Model file "${file}" is unexpectedly small (${bytes.byteLength} bytes).`);
 	}
+	if (bytes.byteLength > DEFAULT_MAX_GUNZIP_BYTES) {
+		throw new Error(`Model file "${file}" exceeds the maximum allowed model size.`);
+	}
+
+	const magic = String.fromCharCode(
+		bytes[0] ?? 0,
+		bytes[1] ?? 0,
+		bytes[2] ?? 0,
+		bytes[3] ?? 0
+	);
 
 	if (file.endsWith(".tzf")) {
-		const magic = String.fromCharCode(
-			bytes[0] ?? 0,
-			bytes[1] ?? 0,
-			bytes[2] ?? 0,
-			bytes[3] ?? 0
-		);
 		if (!magic.startsWith("TZF")) {
 			throw new Error(`Invalid TinyASR model header for "${file}" (got "${magic}").`);
 		}
 	} else if (file.endsWith(".tpar")) {
-		const magic = String.fromCharCode(
-			bytes[0] ?? 0,
-			bytes[1] ?? 0,
-			bytes[2] ?? 0,
-			bytes[3] ?? 0
-		);
 		if (!magic.startsWith("TPAR")) {
 			throw new Error(`Invalid tinypar header for "${file}" (got "${magic}").`);
+		}
+	} else if (file.endsWith(".bin")) {
+		if (!magic.startsWith("TLID")) {
+			throw new Error(`Invalid tinylid header for "${file}" (got "${magic}").`);
+		}
+	} else if (file.endsWith(".onnx")) {
+		if (!isValidOnnxProtoHeader(bytes)) {
+			throw new Error(`Invalid ONNX model header for "${file}".`);
 		}
 	}
 }
@@ -92,12 +115,12 @@ export class ModelStorageService {
 			this.plugin.manifest.dir ??
 			`${this.app.vault.configDir}/plugins/${this.plugin.manifest.id}`;
 		const settings = (this.plugin as unknown as { settings?: { modelsSubdir?: string } }).settings;
-		const subdir = settings?.modelsSubdir?.trim() || "models";
+		const subdir = sanitizePluginSubdir(settings?.modelsSubdir, "models");
 		return normalizePath(`${pluginDir}/${subdir}`);
 	}
 
 	getModelPath(file: string): string {
-		const cleanName = file.replace(/^.*[\\/]/, "").replace(/\.gz$/i, "");
+		const cleanName = sanitizeModelFilename(file);
 		return normalizePath(`${this.getModelsDirectory()}/${cleanName}`);
 	}
 
@@ -153,8 +176,8 @@ export class ModelStorageService {
 
 	async saveModel(file: string, rawOrGzippedBytes: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
 		await this.ensureModelsDirectory();
-		const unpacked = await gunzipBytes(rawOrGzippedBytes);
-		const cleanFile = file.replace(/\.gz$/i, "");
+		const cleanFile = sanitizeModelFilename(file);
+		const unpacked = await gunzipBytes(rawOrGzippedBytes, DEFAULT_MAX_GUNZIP_BYTES);
 		validateModelMagic(cleanFile, unpacked);
 		const targetPath = this.getModelPath(cleanFile);
 		const exactBuffer = unpacked.buffer.slice(
@@ -345,6 +368,9 @@ export class ModelStorageService {
 		signal?: AbortSignal,
 		onProgress?: (progress: ModelDownloadProgress) => void
 	): Promise<Uint8Array> {
+		if (!url.startsWith("https://")) {
+			throw new Error("Refusing insecure non-HTTPS model download URL.");
+		}
 		const specMb = findModelByFile(file)?.mb;
 		const fallbackTotal =
 			file === TINYASR_VAD_FILE

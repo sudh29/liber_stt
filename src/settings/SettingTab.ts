@@ -1,7 +1,8 @@
-import { App, PluginSettingTab, type SettingDefinitionItem } from "obsidian";
+import { App, Notice, PluginSettingTab, type SettingDefinitionItem } from "obsidian";
 import { getAllKnownLanguageOptions, resolveModelForLanguage, TINYASR_MODELS } from "@/constants";
 import type LiberSttPlugin from "@/main";
 import { t } from "@/utils/i18n/i18n";
+import { sanitizePluginSubdir, sanitizeVaultFolderPath } from "@/utils/path";
 
 export class SttSettingTab extends PluginSettingTab {
 	constructor(
@@ -23,6 +24,20 @@ export class SttSettingTab extends PluginSettingTab {
 		const settings = this.plugin.settings as unknown as Record<string, unknown>;
 		if (key === "beamWidth") {
 			this.plugin.settings.beamWidth = value === "4" ? 4 : 1;
+		} else if (key === "audioClipsFolder" && typeof value === "string") {
+			try {
+				this.plugin.settings.audioClipsFolder = sanitizeVaultFolderPath(value, "");
+			} catch (error) {
+				new Notice(error instanceof Error ? error.message : String(error), 4000);
+				return;
+			}
+		} else if (key === "modelsSubdir" && typeof value === "string") {
+			try {
+				this.plugin.settings.modelsSubdir = sanitizePluginSubdir(value, "models");
+			} catch (error) {
+				new Notice(error instanceof Error ? error.message : String(error), 4000);
+				return;
+			}
 		} else {
 			settings[key] = value;
 		}

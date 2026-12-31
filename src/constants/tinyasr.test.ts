@@ -48,7 +48,12 @@ describe("TinyASR Model Catalog", () => {
 		expect(getMirrorBaseUrl("custom", "https://models.local/asr/")).toBe(
 			"https://models.local/asr/"
 		);
-		expect(getMirrorBaseUrl("custom", "")).toBe(TINYASR_GITHUB_MIRROR_BASE);
+		expect(() => getMirrorBaseUrl("custom", "")).toThrow(/empty/i);
+		expect(() => getMirrorBaseUrl("custom", "http://models.example.com/asr/")).toThrow(/HTTPS/i);
+		expect(() => getMirrorBaseUrl("custom", "file:///etc/passwd")).toThrow(/HTTPS/i);
+		expect(() => getMirrorBaseUrl("custom", "https://user:pass@models.example.com/")).toThrow(/credentials/i);
+		expect(() => getMirrorBaseUrl("custom", "https://127.0.0.1:8080/asr/")).toThrow(/loopback/i);
+		expect(() => getMirrorBaseUrl("custom", "https://169.254.169.254/latest/")).toThrow(/metadata|loopback/i);
 	});
 
 	it("validates transcribable audio and video extensions", () => {

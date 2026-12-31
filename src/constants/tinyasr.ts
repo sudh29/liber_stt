@@ -329,12 +329,57 @@ export function resolveExactModelLanguageCode(
 	return model.langs[0] ?? "en";
 }
 
+function isDisallowedMirrorHost(hostname: string): boolean {
+	const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	return (
+		host === "localhost" ||
+		host.endsWith(".localhost") ||
+		host === "0.0.0.0" ||
+		host === "::" ||
+		host === "::1" ||
+		host.startsWith("127.") ||
+		host.startsWith("169.254.") ||
+		host.startsWith("fe80:") ||
+		/^::ffff:(127\.|169\.254\.|0\.0\.0\.0)/.test(host)
+	);
+}
+
+/**
+ * Validates that a user-configured custom mirror URL uses HTTPS without embedded
+ * credentials, loopback targets, or cloud link-local metadata addresses.
+ */
+export function validateCustomMirrorUrl(rawUrl: string): string {
+	const trimmed = rawUrl.trim();
+	if (!trimmed) {
+		throw new Error("Custom mirror URL cannot be empty when custom mirror is selected.");
+	}
+
+	let parsed: URL;
+	try {
+		parsed = new URL(trimmed);
+	} catch {
+		throw new Error("Custom mirror URL must be a valid HTTPS URL (for example, https://example.com/tinyasr/models/).");
+	}
+
+	if (parsed.protocol !== "https:") {
+		throw new Error("Custom mirror URL must use HTTPS.");
+	}
+	if (parsed.username || parsed.password) {
+		throw new Error("Custom mirror URL must not contain embedded credentials.");
+	}
+	if (isDisallowedMirrorHost(parsed.hostname)) {
+		throw new Error("Custom mirror URL cannot target loopback or link-local metadata hosts.");
+	}
+
+	parsed.search = "";
+	parsed.hash = "";
+	const normalized = parsed.toString();
+	return normalized.endsWith("/") ? normalized : `${normalized}/`;
+}
+
 export function getMirrorBaseUrl(mirror: ModelMirrorSource, customUrl?: string): string {
 	if (mirror === "huggingface") return TINYASR_HUGGINGFACE_MIRROR_BASE;
-	if (mirror === "custom" && customUrl?.trim()) {
-		const trimmed = customUrl.trim();
-		return trimmed.endsWith("/") ? trimmed : `${trimmed}/`;
-	}
+	if (mirror === "custom") return validateCustomMirrorUrl(customUrl ?? "");
 	return TINYASR_GITHUB_MIRROR_BASE;
 }
 

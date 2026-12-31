@@ -11,6 +11,19 @@ class MockHostPlugin extends Plugin {
 	}
 }
 
+function createMockVadBytes(fill = 1): Uint8Array {
+	const buf = new Uint8Array(32).fill(fill);
+	buf[0] = 0x08;
+	buf[1] = 0x08;
+	return buf;
+}
+
+function createMockLidBytes(): Uint8Array {
+	const buf = new Uint8Array(32).fill(2);
+	buf.set(new TextEncoder().encode("TLID\x01\x00\x00\x00"));
+	return buf;
+}
+
 describe("DictationController", () => {
 	it("buffers audio during engine warmup, streams transcripts into active note, and records history", async () => {
 		const app = new App();
@@ -22,7 +35,7 @@ describe("DictationController", () => {
 		const controller = new DictationController(app as any, plugin as any);
 
 		// Seed local models
-		const validVad = new Uint8Array(32).fill(1);
+		const validVad = createMockVadBytes();
 		const validTzf = new Uint8Array(32);
 		validTzf.set(new TextEncoder().encode("TZF7"));
 		await controller.modelStorage.saveModel("silero_vad.onnx", validVad);
@@ -78,7 +91,7 @@ describe("DictationController", () => {
 		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
 		const controller = new DictationController(app as any, plugin as any);
 
-		const validVad = new Uint8Array(32).fill(1);
+		const validVad = createMockVadBytes();
 		const validTzf = new Uint8Array(32);
 		validTzf.set(new TextEncoder().encode("TZF7"));
 		await controller.modelStorage.saveModel("silero_vad.onnx", validVad);
@@ -122,8 +135,8 @@ describe("DictationController", () => {
 		expect(missingCalls.length).toBe(1);
 
 		// Install VAD, tinylid, en-ru-uk, and fr-de packs
-		const validVad = new Uint8Array(32).fill(1);
-		const validLid = new Uint8Array(32).fill(2);
+		const validVad = createMockVadBytes();
+		const validLid = createMockLidBytes();
 		const validTzf = new Uint8Array(32);
 		validTzf.set(new TextEncoder().encode("TZF7"));
 		await controller.modelStorage.saveModel("silero_vad.onnx", validVad);
@@ -183,8 +196,8 @@ describe("DictationController", () => {
 		plugin.settings.insertionMode = "commit-only";
 		const controller = new DictationController(app as any, plugin as any);
 
-		const validVad = new Uint8Array(32).fill(1);
-		const validLid = new Uint8Array(32).fill(2);
+		const validVad = createMockVadBytes();
+		const validLid = createMockLidBytes();
 		const validPara = new Uint8Array(32);
 		validPara.set(new TextEncoder().encode("TPAR4"));
 		const validTzf = new Uint8Array(32);
@@ -249,7 +262,7 @@ describe("DictationController", () => {
 		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
 		const controller = new DictationController(app as any, plugin as any);
 
-		await controller.modelStorage.saveModel("silero_vad.onnx", new Uint8Array(32).fill(9));
+		await controller.modelStorage.saveModel("silero_vad.onnx", createMockVadBytes(9));
 		const invalidTzf = new Uint8Array(32);
 		invalidTzf.set(new TextEncoder().encode("TZF7bad"));
 		await controller.modelStorage.saveModel("en-ru-uk.tzf", invalidTzf);
@@ -443,6 +456,11 @@ describe("DictationController extended workflows", () => {
 		expect(controller.getSnapshot().audioPreviewUrl).toBeNull();
 		expect(controller.getSnapshot().savedAudioVaultPath).toBeNull();
 		expect(controller.getSnapshot().fullText).toBe("Important voice memo.");
+
+		// Unsafe traversal folder path prevents writing WAV outside vault
+		internals.recordedChunks = [new Float32Array(1600).fill(0.1)];
+		plugin.settings.audioClipsFolder = "../outside-vault";
+		expect(await controller.saveRecordedAudioToVault()).toBeNull();
 
 		await controller.dispose();
 		vi.restoreAllMocks();

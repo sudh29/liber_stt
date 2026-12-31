@@ -10,7 +10,7 @@
         <img src="https://img.shields.io/badge/TinyASR%20WASM-ABI%20v10%20%7C%20100%25%20Local-6d28d9" alt="TinyASR WASM ABI v10 | 100% Local">
         <img src="https://img.shields.io/badge/languages-38%20packs%20%7C%2075%20languages-0ea5e9" alt="Languages: 38 packs | 75 languages">
         <img src="https://img.shields.io/badge/tests-79%20passed-brightgreen" alt="Tests: 79 passed">
-        <img src="https://img.shields.io/badge/coverage-90.36%25%20stmts-brightgreen" alt="Coverage: 90.36% stmts">
+        <img src="https://img.shields.io/badge/coverage-90.67%25%20stmts-brightgreen" alt="Coverage: 90.67% stmts">
         <img src="https://img.shields.io/badge/toolchain-Vite%2B%20%7C%20Oxc-orange" alt="Toolchain: Vite+ | Oxc">
     </p>
     <p>A privacy-first, 100% on-device Speech-to-Text dictation and audio transcription plugin embedded directly in the Obsidian sidebar. Powered by Telegram's TinyASR running locally inside a single-threaded WebAssembly worker with zero cloud API keys, zero background telemetry, and cross-platform parity across Desktop Linux, Android, and iPadOS.</p>
@@ -44,6 +44,7 @@ Liber Speech-to-Text **v1.5.0** modernizes the UI with Material 3 inspiration, e
 - **📐 Zero-Crop Bounded & Responsive Layout**: Constrained `.view-content.liber-stt` with `flex: 1 1 0`, `min-height: 0`, internal scrollable viewports, desktop status-bar + `env(safe-area-inset-bottom)` clearance, CSS Container Queries (`@container stt-shell (inline-size < 300px)`), and compact short-pane rules for Desktop, Android, and iPadOS.
 - **🎨 Modern Material 3 Controls & Prose Transcripts**: Replaced native `<audio controls>` with custom [`AudioPlayerBar`](src/components/shared/AudioPlayerBar.tsx) (range scrubber, elapsed/duration readout, `1x`–`2x` speed cycle, quick save/download/discard actions), overrode global Obsidian button chrome on word timestamps so transcripts read as natural prose, added ambient listening aura + elevated record FAB + compact Language/Mic/Mode header strip, and added `All` / `Installed` / `Not installed` filter chips in [`ModelsView`](src/components/stt/ModelsView.tsx).
 - **💾 Transparent Sidebar Audio Storage**: Privacy-first default (`Temporary` / `saveAudioClips: false`) with a one-click sidebar `Auto-save` / `Temporary` pill toggle, clickable vault `Folder:` selector backed by [`FolderSuggestModal`](src/components/modal/FolderSuggestModal.ts) + inline custom path edit, `Embed link` toggle (`![[clip.wav]]`), and explicit `Save to vault`, `Download WAV`, and `Discard audio` controls after capture.
+- **🔒 Security & Integrity Hardening**: Enforces `https://`-only custom mirror URLs (blocking loopback and link-local metadata targets), guards against `.` / `..` path traversal on vault/plugin folders, bounds gzip unpacking (`160 MB` ceiling), and validates headers on `.tzf`, `.tpar`, `.onnx`, and `TLID` `.bin` models.
 
 ### Foundation (v1.0.0 Core)
 
@@ -252,8 +253,8 @@ npm run build
 - **Language**: TypeScript 5.8+ (`strictNullChecks`, `noImplicitAny`, `noUncheckedIndexedAccess`)
 - **UI Framework**: React 18 & scoped CSS isolation (`.liber-stt`)
 - **Toolchain & Linter**: **Vite+** (`vp`) + **ESLint 9** (`eslint-plugin-obsidianmd`)
-- **Test Runner**: **Vitest 5** via `vp test run --coverage` (**17 suites, 79 passing tests**, **90.36%** statements / **75.35%** branches / **87.61%** functions / **92.49%** lines, plus real `node:worker_threads` + `tinyasr.wasm` verification)
-- **Bundler & Size Guard**: **esbuild** compressing inlined WASM (~1.02 MB `main.js` / 2.00 MB limit, ~24.50 KB `styles.css` / 120 KB limit) audited by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs)
+- **Test Runner**: **Vitest 5** via `vp test run --coverage` (**17 suites, 79 passing tests**, **90.67%** statements / **76.30%** branches / **87.58%** functions / **92.71%** lines, plus real `node:worker_threads` + `tinyasr.wasm` verification)
+- **Bundler & Size Guard**: **esbuild** compressing inlined WASM (~1.03 MB `main.js` / 2.00 MB limit, ~24.50 KB `styles.css` / 120 KB limit) audited by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs)
 
 ---
 
