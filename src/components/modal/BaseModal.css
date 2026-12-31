@@ -1,0 +1,18 @@
+.liber-stt-modal .prompt-button-container {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.liber-stt-modal .prompt-button-container button {
+	min-height: 36px;
+	padding: 6px 16px;
+	cursor: pointer;
+}
+
+@media (pointer: coarse) {
+	.liber-stt-modal .prompt-button-container button {
+		min-height: 44px;
+	}
+}

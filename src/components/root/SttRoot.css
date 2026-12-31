@@ -1,0 +1,117 @@
+body .workspace-split .workspace-leaf .workspace-leaf-content .view-content.liber-stt,
+body .workspace-leaf-content .view-content.liber-stt,
+body .view-content.liber-stt,
+.view-content.liber-stt {
+	padding: 0;
+	overflow: hidden;
+}
+
+.liber-stt-container {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	width: 100%;
+	min-height: 0;
+	padding: 0;
+	position: relative;
+	overflow: hidden;
+}
+
+.liber-stt .liber-stt-view-shell {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	overflow: hidden;
+	position: relative;
+}
+
+.liber-stt .liber-stt-nav-header-bar {
+	flex: 0 0 auto;
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: clamp(4px, 0.8vh, 8px) clamp(8px, 1.8vw, 14px);
+	border-bottom: 1px solid var(--background-modifier-border);
+	box-sizing: border-box;
+	z-index: 10;
+}
+
+.liber-stt .liber-stt-main-content {
+	flex: 1 1 auto;
+	width: 100%;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	position: relative;
+}
+
+.liber-stt-error-boundary {
+	padding: 16px;
+	text-align: center;
+	color: var(--text-error);
+}
+
+.liber-stt-error-title {
+	font-weight: 600;
+	margin-bottom: 8px;
+}
+
+.liber-stt-error-detail {
+	font-size: 11px;
+	white-space: pre-wrap;
+	color: var(--text-muted);
+	margin-bottom: 12px;
+}
+
+.liber-stt-clipboard-hidden {
+	position: fixed;
+	left: -9999px;
+	top: -9999px;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.status-bar-item.liber-stt-status-bar {
+	cursor: pointer;
+	padding: 0 8px;
+	border-radius: 4px;
+	font-weight: 500;
+}
+
+.status-bar-item.liber-stt-status-bar.is-listening {
+	color: var(--text-error, #d13438);
+	font-weight: 600;
+}
+
+.liber-stt .liber-stt-audio-preview {
+	width: 100%;
+	height: 40px;
+}
+
+.liber-stt .liber-stt-word-btn {
+	background: none;
+	border: none;
+	padding: 0 1px;
+	margin: 0;
+	min-width: 0;
+	min-height: 0;
+	font: inherit;
+	color: inherit;
+	line-height: inherit;
+	cursor: pointer;
+	border-radius: 3px;
+	display: inline;
+}
+
+.liber-stt .liber-stt-word-btn:hover {
+	background: var(--background-modifier-hover);
+}
+
+.liber-stt .liber-stt-word-btn.is-playing {
+	background: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.25);
+	color: var(--text-normal);
+}

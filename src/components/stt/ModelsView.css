@@ -1,0 +1,182 @@
+.liber-stt .liber-stt-models-page {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 10px 14px max(14px, env(safe-area-inset-bottom, 0px));
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.liber-stt .liber-stt-models-header h2 {
+	margin: 0 0 4px;
+	font-size: 15px;
+	text-wrap: balance;
+}
+
+.liber-stt .liber-stt-models-header p {
+	margin: 0;
+	font-size: 12px;
+	color: var(--text-muted);
+	text-wrap: pretty;
+}
+
+.liber-stt .liber-stt-download-banner {
+	background: var(--background-secondary);
+	border: 1px solid var(--interactive-accent);
+	border-radius: var(--radius-m, 10px);
+	padding: 10px 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.liber-stt .liber-stt-download-top {
+	display: flex;
+	justify-content: space-between;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.liber-stt .liber-stt-download-banner progress {
+	width: 100%;
+	height: 8px;
+}
+
+.liber-stt .liber-stt-import-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.liber-stt .liber-stt-import-row button {
+	flex: 1 1 140px;
+}
+
+.liber-stt .liber-stt-integrity-banner {
+	font-size: 12px;
+	padding: 8px 10px;
+	border-radius: var(--radius-s, 6px);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.liber-stt .liber-stt-models-section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.liber-stt .liber-stt-models-section h3 {
+	margin: 0;
+	font-size: 13px;
+}
+
+.liber-stt .liber-stt-search-row input {
+	width: 100%;
+}
+
+.liber-stt .liber-stt-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+}
+
+.liber-stt .liber-stt-model-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.liber-stt .liber-stt-model-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 10px 12px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m, 10px);
+}
+
+.liber-stt .liber-stt-model-info {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.liber-stt .liber-stt-model-name {
+	font-size: 13px;
+	font-weight: 600;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.liber-stt .liber-stt-model-desc {
+	font-size: 11px;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.liber-stt .liber-stt-badge {
+	font-size: 10px;
+	font-weight: 600;
+	padding: 2px 7px;
+	border-radius: 999px;
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+}
+
+.liber-stt .liber-stt-badge.is-installed {
+	background: rgba(46, 160, 67, 0.16);
+	color: var(--text-success, #2ea043);
+}
+
+.liber-stt .liber-stt-model-actions {
+	flex: 0 0 auto;
+}
+
+.liber-stt .liber-stt-diagnostics {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m, 10px);
+	padding: 8px 12px;
+	font-size: 12px;
+}
+
+.liber-stt .liber-stt-diagnostics summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.liber-stt .liber-stt-diag-grid {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 4px 12px;
+	margin: 8px 0 0;
+}
+
+.liber-stt .liber-stt-diag-grid dt {
+	color: var(--text-muted);
+}
+
+.liber-stt .liber-stt-diag-grid dd {
+	margin: 0;
+	font-family: var(--font-monospace);
+}
+
+@media (pointer: coarse) {
+	.liber-stt .liber-stt-model-actions button,
+	.liber-stt .liber-stt-import-row button {
+		min-height: 44px;
+	}
+}
