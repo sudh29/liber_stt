@@ -22,16 +22,16 @@ function NavTabButton({ icon, label, active, showBadge, onClick }: NavTabButtonP
 	}, [icon]);
 
 	return (
-		<div className="liber-stt-nav-icon-wrapper">
+		<div className="liber-voice-nav-icon-wrapper">
 			<button
 				ref={btnRef}
 				type="button"
-				className={`clickable-icon liber-stt-nav-button ${active ? "active" : ""}`}
+				className={`clickable-icon liber-voice-nav-button ${active ? "active" : ""}`}
 				aria-label={label}
 				aria-pressed={active}
 				onClick={onClick}
 			/>
-			{showBadge ? <span className="liber-stt-nav-badge" aria-hidden="true" /> : null}
+			{showBadge ? <span className="liber-voice-nav-badge" aria-hidden="true" /> : null}
 		</div>
 	);
 }
@@ -50,7 +50,7 @@ export function NavigationBar({
 	onOpenSettings,
 }: NavigationBarProps) {
 	return (
-		<nav className="liber-stt-nav-buttons" aria-label="Liber Speech-to-Text sections">
+		<nav className="liber-voice-nav-buttons" aria-label="Liber Voice sections">
 			<NavTabButton
 				icon="mic"
 				label={t("nav.dictate")}

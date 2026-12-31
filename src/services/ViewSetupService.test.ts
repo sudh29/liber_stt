@@ -2,7 +2,7 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "obsidian";
-import LiberSttPlugin from "@/main";
+import LiberVoicePlugin from "@/main";
 import { ViewSetupService } from "@/services/ViewSetupService";
 import { WakeLockService } from "@/services/WakeLockService";
 import { SttSidebarView } from "@/views/SttSidebarView";
@@ -47,7 +47,7 @@ describe("UI Utilities & ViewSetupService", () => {
 
 	it("mounts SttRoot inside Obsidian leaf container via ViewSetupService and falls back without view-header", async () => {
 		const app = new App();
-		const plugin = new LiberSttPlugin(app as any, { id: "liber-stt", version: "1.5.0" });
+		const plugin = new LiberVoicePlugin(app as any, { id: "liber-voice", version: "1.5.0" });
 		await plugin.onload();
 
 		const leaf = app.workspace.getRightLeaf(false);
@@ -59,7 +59,7 @@ describe("UI Utilities & ViewSetupService", () => {
 		const viewContent = document.createElement("div");
 		viewContent.className = "view-content";
 		const stale = document.createElement("div");
-		stale.className = "liber-stt-react-root";
+		stale.className = "liber-voice-react-root";
 		viewContent.appendChild(stale);
 		container.appendChild(viewHeader);
 		container.appendChild(viewContent);
@@ -69,8 +69,8 @@ describe("UI Utilities & ViewSetupService", () => {
 		await act(async () => {
 			res = setup.setupView(container, view);
 		});
-		expect(viewContent.classList.contains("liber-stt")).toBe(true);
-		expect(viewContent.querySelectorAll(".liber-stt-react-root").length).toBe(1);
+		expect(viewContent.classList.contains("liber-voice")).toBe(true);
+		expect(viewContent.querySelectorAll(".liber-voice-react-root").length).toBe(1);
 		await act(async () => {
 			res.reactRoot.unmount();
 		});
@@ -80,7 +80,7 @@ describe("UI Utilities & ViewSetupService", () => {
 		await act(async () => {
 			res2 = setup.setupView(bareContainer, view);
 		});
-		expect(bareContainer.querySelector(".liber-stt-react-root")).not.toBeNull();
+		expect(bareContainer.querySelector(".liber-voice-react-root")).not.toBeNull();
 		await act(async () => {
 			res2.reactRoot.unmount();
 		});

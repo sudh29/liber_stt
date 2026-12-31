@@ -35,7 +35,7 @@ describe("ContextBiasService, DictationHistoryService & WakeLockService", () => 
 
 	it("persists, caps, and clears offline history entries", async () => {
 		const app = new App();
-		const plugin = new Plugin(app as any, { id: "liber-stt" });
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
 		const history = new DictationHistoryService(app as any, plugin as any);
 
 		expect(await history.loadHistory()).toEqual([]);

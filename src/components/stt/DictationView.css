@@ -1,6 +1,6 @@
 /* ========== Modern Material 3 Dictation View (Ref: Liber Music + Responsive Container) ========== */
 
-.liber-stt .liber-stt-dictation-page {
+.liber-voice .liber-voice-dictation-page {
 	flex: 1 1 0;
 	display: flex;
 	flex-direction: column;
@@ -16,7 +16,7 @@
 }
 
 /* Top compact bar combining Language, Mic, Insertion mode & Vault Audio Storage */
-.liber-stt .liber-stt-top-card {
+.liber-voice .liber-voice-top-card {
 	flex: 0 0 auto;
 	display: flex;
 	flex-direction: column;
@@ -27,31 +27,31 @@
 	border: 1px solid var(--background-modifier-border);
 }
 
-.liber-stt .liber-stt-top-grid {
+.liber-voice .liber-voice-top-grid {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	gap: 8px;
 	align-items: center;
 }
 
-.liber-stt .liber-stt-top-grid.is-single {
+.liber-voice .liber-voice-top-grid.is-single {
 	grid-template-columns: minmax(0, 1fr);
 }
 
 @container stt-shell (inline-size < 300px) {
-	.liber-stt .liber-stt-top-grid {
+	.liber-voice .liber-voice-top-grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
-.liber-stt .liber-stt-field-group {
+.liber-voice .liber-voice-field-group {
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
 	min-width: 0;
 }
 
-.liber-stt .liber-stt-field-label {
+.liber-voice .liber-voice-field-label {
 	font-size: 10px;
 	font-weight: 600;
 	color: var(--text-muted);
@@ -59,26 +59,26 @@
 	letter-spacing: 0.05em;
 }
 
-.liber-stt .liber-stt-select {
+.liber-voice .liber-voice-select {
 	width: 100%;
 	min-height: 30px;
 	height: 30px;
 	font-size: 12px;
 }
 
-.liber-stt .liber-stt-mic-select-wrap {
+.liber-voice .liber-voice-mic-select-wrap {
 	display: flex;
 	gap: 4px;
 	align-items: center;
 	min-width: 0;
 }
 
-.liber-stt .liber-stt-mic-select-wrap select {
+.liber-voice .liber-voice-mic-select-wrap select {
 	flex: 1 1 auto;
 	min-width: 0;
 }
 
-.liber-stt button.liber-stt-icon-mini-btn {
+.liber-voice button.liber-voice-icon-mini-btn {
 	flex: 0 0 auto;
 	width: 30px;
 	height: 30px;
@@ -96,13 +96,13 @@
 	justify-content: center;
 }
 
-.liber-stt button.liber-stt-icon-mini-btn:hover {
+.liber-voice button.liber-voice-icon-mini-btn:hover {
 	color: var(--text-normal);
 	background: var(--background-modifier-hover);
 }
 
 /* Status & Storage strip: Insertion mode + Vault audio save toggle/folder */
-.liber-stt .liber-stt-storage-strip {
+.liber-voice .liber-voice-storage-strip {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -112,7 +112,7 @@
 	border-top: 1px solid var(--background-modifier-border);
 }
 
-.liber-stt .liber-stt-strip-group {
+.liber-voice .liber-voice-strip-group {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -120,7 +120,7 @@
 	min-width: 0;
 }
 
-.liber-stt button.liber-stt-pill-btn {
+.liber-voice button.liber-voice-pill-btn {
 	height: 24px;
 	min-height: 24px;
 	padding: 2px 9px;
@@ -138,25 +138,25 @@
 	white-space: nowrap;
 }
 
-.liber-stt button.liber-stt-pill-btn:hover {
+.liber-voice button.liber-voice-pill-btn:hover {
 	color: var(--text-normal);
 	border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
 }
 
-.liber-stt button.liber-stt-pill-btn.is-active {
+.liber-voice button.liber-voice-pill-btn.is-active {
 	color: var(--interactive-accent);
 	border-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.45);
 	background: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.14);
 }
 
-.liber-stt .liber-stt-folder-edit-row {
+.liber-voice .liber-voice-folder-edit-row {
 	display: flex;
 	align-items: center;
 	gap: 6px;
 	padding-top: 4px;
 }
 
-.liber-stt .liber-stt-folder-edit-row input {
+.liber-voice .liber-voice-folder-edit-row input {
 	flex: 1 1 auto;
 	min-width: 0;
 	height: 28px;
@@ -164,7 +164,7 @@
 }
 
 /* Setup card */
-.liber-stt .liber-stt-setup-card {
+.liber-voice .liber-voice-setup-card {
 	flex: 0 0 auto;
 	background: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
@@ -175,39 +175,39 @@
 	gap: 8px;
 }
 
-.liber-stt .liber-stt-setup-title {
+.liber-voice .liber-voice-setup-title {
 	font-weight: 600;
 	font-size: 13px;
 }
 
-.liber-stt .liber-stt-setup-desc {
+.liber-voice .liber-voice-setup-desc {
 	margin: 0;
 	font-size: 12px;
 	color: var(--text-muted);
 	text-wrap: pretty;
 }
 
-.liber-stt .liber-stt-setup-actions,
-.liber-stt .liber-stt-download-box {
+.liber-voice .liber-voice-setup-actions,
+.liber-voice .liber-voice-download-box {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 }
 
-.liber-stt .liber-stt-download-box progress {
+.liber-voice .liber-voice-download-box progress {
 	flex: 1 1 120px;
 	height: 8px;
 }
 
-.liber-stt .liber-stt-download-meta {
+.liber-voice .liber-voice-download-meta {
 	font-size: 12px;
 	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 /* Transcript Hero Card */
-.liber-stt .liber-stt-transcript-card {
+.liber-voice .liber-voice-transcript-card {
 	flex: 1 1 clamp(110px, 22dvh, 260px);
 	min-height: clamp(88px, 16dvh, 170px);
 	display: flex;
@@ -219,7 +219,7 @@
 	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
 }
 
-.liber-stt .liber-stt-transcript-header {
+.liber-voice .liber-voice-transcript-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -230,21 +230,21 @@
 	color: var(--text-muted);
 }
 
-.liber-stt .liber-stt-target-pill {
+.liber-voice .liber-voice-target-pill {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	min-width: 0;
 }
 
-.liber-stt .liber-stt-header-meta {
+.liber-voice .liber-voice-header-meta {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 	flex-shrink: 0;
 }
 
-.liber-stt .liber-stt-lid-chip {
+.liber-voice .liber-voice-lid-chip {
 	font-size: 10px;
 	font-weight: 600;
 	padding: 1px 7px;
@@ -253,12 +253,12 @@
 	color: var(--interactive-accent);
 }
 
-.liber-stt .liber-stt-timer {
+.liber-voice .liber-voice-timer {
 	font-variant-numeric: tabular-nums;
 	font-weight: 600;
 }
 
-.liber-stt .liber-stt-transcript-body {
+.liber-voice .liber-voice-transcript-body {
 	flex: 1 1 auto;
 	overflow-y: auto;
 	padding: 10px 12px;
@@ -271,22 +271,22 @@
 	overscroll-behavior: contain;
 }
 
-.liber-stt .liber-stt-committed-text {
+.liber-voice .liber-voice-committed-text {
 	color: var(--text-normal);
 }
 
-.liber-stt .liber-stt-partial-text {
+.liber-voice .liber-voice-partial-text {
 	color: var(--text-muted);
 	font-style: italic;
 }
 
-.liber-stt .liber-stt-placeholder {
+.liber-voice .liber-voice-placeholder {
 	margin: 0;
 	color: var(--text-faint);
 	text-wrap: pretty;
 }
 
-.liber-stt .liber-stt-status-line {
+.liber-voice .liber-voice-status-line {
 	flex: 0 0 auto;
 	text-align: center;
 	font-size: 11.5px;
@@ -294,12 +294,12 @@
 	color: var(--text-muted);
 }
 
-.liber-stt .liber-stt-status-error {
+.liber-voice .liber-voice-status-error {
 	color: var(--text-error);
 }
 
 /* Elevated Material 3 Hero Mic FAB (inspired by Liber Music hero-play-btn) */
-.liber-stt .liber-stt-hero-controls {
+.liber-voice .liber-voice-hero-controls {
 	flex: 0 0 auto;
 	display: flex;
 	flex-direction: column;
@@ -308,7 +308,7 @@
 	padding: 2px 0;
 }
 
-.liber-stt .liber-stt-mic-ring {
+.liber-voice .liber-voice-mic-ring {
 	--mic-level: 0;
 	padding: 5px;
 	border-radius: 50%;
@@ -321,7 +321,7 @@
 	transition: transform 0.08s ease-out;
 }
 
-.liber-stt .liber-stt-mic-ring.is-listening {
+.liber-voice .liber-voice-mic-ring.is-listening {
 	background: radial-gradient(
 		circle,
 		rgba(220, 62, 62, calc(0.22 + var(--mic-level) * 0.55)) 0%,
@@ -329,7 +329,7 @@
 	);
 }
 
-.liber-stt button.liber-stt-mic-fab {
+.liber-voice button.liber-voice-mic-fab {
 	width: clamp(52px, 7.8dvh, 66px);
 	height: clamp(52px, 7.8dvh, 66px);
 	min-width: 52px;
@@ -351,38 +351,38 @@
 		filter 0.15s ease;
 }
 
-.liber-stt button.liber-stt-mic-fab:hover {
+.liber-voice button.liber-voice-mic-fab:hover {
 	transform: scale(1.07);
 	filter: brightness(1.08);
 	box-shadow: 0 12px 26px -4px rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.62);
 }
 
-.liber-stt button.liber-stt-mic-fab:active {
+.liber-voice button.liber-voice-mic-fab:active {
 	transform: scale(0.94);
 }
 
-.liber-stt button.liber-stt-mic-fab:focus-visible {
+.liber-voice button.liber-voice-mic-fab:focus-visible {
 	outline: 3px solid var(--interactive-accent);
 	outline-offset: 3px;
 }
 
-.liber-stt button.liber-stt-mic-fab.is-active {
+.liber-voice button.liber-voice-mic-fab.is-active {
 	background: var(--text-error, #d13438);
 	box-shadow: 0 8px 22px -4px rgba(209, 52, 56, 0.55);
 }
 
-.liber-stt button.liber-stt-mic-fab svg {
+.liber-voice button.liber-voice-mic-fab svg {
 	width: 24px;
 	height: 24px;
 }
 
-.liber-stt .liber-stt-hero-caption {
+.liber-voice .liber-voice-hero-caption {
 	font-size: 11px;
 	color: var(--text-muted);
 }
 
 /* Balanced pill action bar */
-.liber-stt .liber-stt-action-bar {
+.liber-voice .liber-voice-action-bar {
 	flex: 0 0 auto;
 	display: flex;
 	flex-wrap: wrap;
@@ -391,7 +391,7 @@
 	gap: 6px;
 }
 
-.liber-stt .liber-stt-action-bar button {
+.liber-voice .liber-voice-action-bar button {
 	height: 30px;
 	min-height: 30px;
 	padding: 4px 11px;
@@ -400,28 +400,28 @@
 }
 
 @media (max-height: 540px) {
-	.liber-stt button.liber-stt-mic-fab {
+	.liber-voice button.liber-voice-mic-fab {
 		width: 48px;
 		height: 48px;
 		min-width: 48px;
 		min-height: 48px;
 	}
-	.liber-stt .liber-stt-transcript-card {
+	.liber-voice .liber-voice-transcript-card {
 		min-height: 76px;
 	}
 }
 
 @media (pointer: coarse) {
-	.liber-stt .liber-stt-action-bar button,
-	.liber-stt .liber-stt-select,
-	.liber-stt button.liber-stt-icon-mini-btn {
+	.liber-voice .liber-voice-action-bar button,
+	.liber-voice .liber-voice-select,
+	.liber-voice button.liber-voice-icon-mini-btn {
 		min-height: 42px;
 		height: auto;
 	}
-	.liber-stt button.liber-stt-pill-btn {
+	.liber-voice button.liber-voice-pill-btn {
 		min-height: 34px;
 	}
-	.liber-stt button.liber-stt-mic-fab {
+	.liber-voice button.liber-voice-mic-fab {
 		min-width: 56px;
 		min-height: 56px;
 	}

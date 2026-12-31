@@ -52,9 +52,9 @@ export function TranscribeView({
 	};
 
 	return (
-		<div className="liber-stt-transcribe-page">
+		<div className="liber-voice-transcribe-page">
 			<div
-				className={`liber-stt-dropzone ${isDragOver ? "is-dragover" : ""}`}
+				className={`liber-voice-dropzone ${isDragOver ? "is-dragover" : ""}`}
 				onDragOver={(e) => {
 					e.preventDefault();
 					setIsDragOver(true);
@@ -62,8 +62,8 @@ export function TranscribeView({
 				onDragLeave={() => setIsDragOver(false)}
 				onDrop={handleDrop}
 			>
-				<p className="liber-stt-dropzone-text">{t("transcribe.dropHint")}</p>
-				<div className="liber-stt-dropzone-actions">
+				<p className="liber-voice-dropzone-text">{t("transcribe.dropHint")}</p>
+				<div className="liber-voice-dropzone-actions">
 					<button
 						type="button"
 						className="mod-cta"
@@ -83,7 +83,7 @@ export function TranscribeView({
 						ref={fileInputRef}
 						type="file"
 						accept="audio/*,video/*"
-						className="liber-stt-hidden-input"
+						className="liber-voice-hidden-input"
 						aria-label="Choose audio or video file to transcribe"
 						onChange={(e) => {
 							const f = e.target.files?.[0];
@@ -95,21 +95,21 @@ export function TranscribeView({
 			</div>
 
 			{snapshot.status === "transcribing-file" ? (
-				<div className="liber-stt-progress-card" role="status" aria-live="polite">
+				<div className="liber-voice-progress-card" role="status" aria-live="polite">
 					<progress value={snapshot.fileProgress} max={1} />
 					<span>{snapshot.statusDetail}</span>
 				</div>
 			) : null}
 
 			{snapshot.errorMessage ? (
-				<div className="liber-stt-error-banner" role="alert">
+				<div className="liber-voice-error-banner" role="alert">
 					{snapshot.errorMessage}
 				</div>
 			) : null}
 
 			{snapshot.fullText ? (
-				<div className="liber-stt-result-card">
-					<div className="liber-stt-result-meta">
+				<div className="liber-voice-result-card">
+					<div className="liber-voice-result-meta">
 						<span>{snapshot.statusDetail}</span>
 					</div>
 					{snapshot.audioPreviewUrl ? (
@@ -121,7 +121,7 @@ export function TranscribeView({
 							onEnded={() => setActiveTimeSec(null)}
 						/>
 					) : null}
-					<div className="liber-stt-result-text">
+					<div className="liber-voice-result-text">
 						<TimestampedTranscript
 							committedWords={snapshot.committedWords}
 							partialText={snapshot.partialText}
@@ -131,7 +131,7 @@ export function TranscribeView({
 							activeTimeSec={activeTimeSec}
 						/>
 					</div>
-					<div className="liber-stt-result-actions">
+					<div className="liber-voice-result-actions">
 						<button type="button" className="mod-cta" onClick={() => onInsertAtCursor()}>
 							{t("transcribe.exportToNote")}
 						</button>
@@ -153,8 +153,8 @@ export function TranscribeView({
 				</div>
 			) : null}
 
-			<div className="liber-stt-history-section">
-				<div className="liber-stt-history-header">
+			<div className="liber-voice-history-section">
+				<div className="liber-voice-history-header">
 					<h3>{t("transcribe.historyTitle")}</h3>
 					{history.length > 0 ? (
 						<button type="button" onClick={onClearHistory}>
@@ -163,20 +163,20 @@ export function TranscribeView({
 					) : null}
 				</div>
 				{history.length === 0 ? (
-					<p className="liber-stt-history-empty">{t("transcribe.historyEmpty")}</p>
+					<p className="liber-voice-history-empty">{t("transcribe.historyEmpty")}</p>
 				) : (
-					<ul className="liber-stt-history-list">
+					<ul className="liber-voice-history-list">
 						{history.slice(0, 30).map((item) => (
-							<li key={item.id} className="liber-stt-history-item">
-								<div className="liber-stt-history-meta">
+							<li key={item.id} className="liber-voice-history-item">
+								<div className="liber-voice-history-meta">
 									<span>
 										{formatLanguageDisplayName(item.language)} ·{" "}
 										{item.durationSec.toFixed(1)}s · {item.source}
 									</span>
 									<span>{new Date(item.timestamp).toLocaleTimeString()}</span>
 								</div>
-								<div className="liber-stt-history-text">{item.text}</div>
-								<div className="liber-stt-history-actions">
+								<div className="liber-voice-history-text">{item.text}</div>
+								<div className="liber-voice-history-actions">
 									<button type="button" onClick={() => onInsertAtCursor(item.text)}>
 										Insert
 									</button>

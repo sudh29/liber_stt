@@ -23,14 +23,14 @@ export function TimestampedTranscript({
 	activeTimeSec = null,
 }: TimestampedTranscriptProps) {
 	if (committedWords.length === 0 && !partialText) {
-		return <p className="liber-stt-placeholder">{placeholder}</p>;
+		return <p className="liber-voice-placeholder">{placeholder}</p>;
 	}
 
 	const interactive = Boolean(audioPreviewUrl && onSeekWord);
 
 	return (
 		<>
-			<span className="liber-stt-committed-text">
+			<span className="liber-voice-committed-text">
 				{committedWords.map((w, idx) => {
 					if (w.text === "\n" || w.text === "\n\n") {
 						return <React.Fragment key={idx}>{w.text}</React.Fragment>;
@@ -49,7 +49,7 @@ export function TimestampedTranscript({
 							{interactive ? (
 								<button
 									type="button"
-									className={`liber-stt-word-btn ${isActive ? "is-playing" : ""}`}
+									className={`liber-voice-word-btn ${isActive ? "is-playing" : ""}`}
 									onClick={() => onSeekWord?.(w.start)}
 									title={`Play from ${w.start.toFixed(1)}s`}
 								>
@@ -63,7 +63,7 @@ export function TimestampedTranscript({
 				})}
 			</span>
 			{partialText ? (
-				<span className="liber-stt-partial-text">
+				<span className="liber-voice-partial-text">
 					{committedWords.length > 0 ? " " : ""}
 					{partialText}
 				</span>

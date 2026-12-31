@@ -1,4 +1,4 @@
-# Liber Speech-to-Text (`liber-stt`) — Engineering Guide
+# Liber Voice (`liber-voice`) — Engineering Guide
 
 ## Overview
 - Cross-platform Obsidian Community Plugin (`isDesktopOnly: false`) targeting Desktop (Linux/macOS/Windows Electron), Android (Chromium WebView), and iPadOS/iOS (WebKit WKWebView).

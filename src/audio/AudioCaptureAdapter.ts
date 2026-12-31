@@ -63,7 +63,7 @@ class TinyAsrMicProcessor extends AudioWorkletProcessor {
 		return true;
 	}
 }
-registerProcessor("liber-stt-mic-processor", TinyAsrMicProcessor);
+registerProcessor("liber-voice-mic-processor", TinyAsrMicProcessor);
 `;
 
 /**
@@ -219,7 +219,7 @@ export class AudioCaptureAdapter {
 		if (typeof AudioWorkletNode !== "undefined" && ctx.audioWorklet) {
 			const workletLoaded = await this.loadWorkletWithFallback(ctx);
 			if (workletLoaded) {
-				const node = new AudioWorkletNode(ctx, "liber-stt-mic-processor");
+				const node = new AudioWorkletNode(ctx, "liber-voice-mic-processor");
 				node.port.onmessage = (ev: MessageEvent<Float32Array>) => {
 					if (this.active && ev.data instanceof Float32Array) {
 						this.handlePcm16kChunk(ev.data);

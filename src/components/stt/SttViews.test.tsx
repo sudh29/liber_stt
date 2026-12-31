@@ -112,7 +112,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 	beforeEach(() => {
 		container = document.createElement("div");
-		container.className = "liber-stt";
+		container.className = "liber-voice";
 		document.body.appendChild(container);
 		if (typeof HTMLMediaElement !== "undefined") {
 			HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
@@ -267,7 +267,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 		const audioEl = container.querySelector("audio") as HTMLAudioElement;
 		expect(audioEl).toBeTruthy();
-		const wordBtns = Array.from(container.querySelectorAll("button.liber-stt-word-btn"));
+		const wordBtns = Array.from(container.querySelectorAll("button.liber-voice-word-btn"));
 		expect(wordBtns.length).toBe(2);
 		await act(async () => {
 			(wordBtns[1] as HTMLButtonElement).click();
@@ -278,12 +278,12 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		const findBtn = (pattern: RegExp) =>
 			Array.from(container.querySelectorAll("button")).find(
 				(b) =>
-					!b.classList.contains("liber-stt-word-btn") &&
+					!b.classList.contains("liber-voice-word-btn") &&
 					pattern.test(`${b.textContent ?? ""} ${b.getAttribute("aria-label") ?? ""}`)
 			);
 
 		const micToggle =
-			(container.querySelector(".liber-stt-mic-fab") as HTMLButtonElement | null) ??
+			(container.querySelector(".liber-voice-mic-fab") as HTMLButtonElement | null) ??
 			findBtn(/start dictation|stop/i);
 		micToggle?.click();
 		findBtn(/insert/i)?.click();
@@ -295,7 +295,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			findBtn(/copy/i)?.click();
 		});
 
-		const refreshBtn = container.querySelector(".liber-stt-mic-select-wrap button") as HTMLButtonElement | null;
+		const refreshBtn = container.querySelector(".liber-voice-mic-select-wrap button") as HTMLButtonElement | null;
 		refreshBtn?.click();
 
 		expect(callbacks.onToggleDictation).toHaveBeenCalledTimes(1);
@@ -401,7 +401,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		});
 		findBtn(/embed link/i)?.click();
 		const setBtn = Array.from(
-			container.querySelectorAll(".liber-stt-folder-edit-row button")
+			container.querySelectorAll(".liber-voice-folder-edit-row button")
 		).find((b) => b.textContent?.trim() === "Set") as HTMLButtonElement | undefined;
 		await act(async () => {
 			setBtn?.click();
@@ -410,8 +410,8 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		expect(onSetAudioClipsFolder).toHaveBeenCalledWith("Audio/Custom");
 
 		const audioEl = container.querySelector("audio") as HTMLAudioElement;
-		const playBtn = container.querySelector(".liber-stt-player-play-btn") as HTMLButtonElement;
-		const speedBtn = container.querySelector(".liber-stt-player-speed-btn") as HTMLButtonElement;
+		const playBtn = container.querySelector(".liber-voice-player-play-btn") as HTMLButtonElement;
+		const speedBtn = container.querySelector(".liber-voice-player-speed-btn") as HTMLButtonElement;
 		const rangeInput = container.querySelector('input[type="range"]') as HTMLInputElement;
 
 		await act(async () => {
@@ -494,7 +494,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 		const audioEl = container.querySelector("audio") as HTMLAudioElement;
 		expect(audioEl).toBeTruthy();
-		const wordBtns = Array.from(container.querySelectorAll("button.liber-stt-word-btn"));
+		const wordBtns = Array.from(container.querySelectorAll("button.liber-voice-word-btn"));
 		await act(async () => {
 			(wordBtns[1] as HTMLButtonElement).click();
 		});
@@ -506,7 +506,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		pickBtn?.click();
 		expect(callbacks.onPickVaultAudioFile).toHaveBeenCalledTimes(1);
 
-		const dropZone = container.querySelector(".liber-stt-dropzone") as HTMLElement;
+		const dropZone = container.querySelector(".liber-voice-dropzone") as HTMLElement;
 		await act(async () => {
 			dropZone.dispatchEvent(new Event("dragover", { bubbles: true, cancelable: true }));
 			dropZone.dispatchEvent(new Event("dragleave", { bubbles: true, cancelable: true }));
@@ -610,7 +610,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			);
 		});
 
-		const filterInstalled = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+		const filterInstalled = Array.from(container.querySelectorAll(".liber-voice-filter-chips button")).find((b) =>
 			/^installed/i.test(b.textContent ?? "")
 		) as HTMLButtonElement | undefined;
 		await act(async () => {
@@ -619,7 +619,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		expect(container.textContent).toContain("en-ru-uk.tzf");
 		expect(container.textContent).not.toContain("fr-de.tzf");
 
-		const filterAvailable = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+		const filterAvailable = Array.from(container.querySelectorAll(".liber-voice-filter-chips button")).find((b) =>
 			/^not installed/i.test(b.textContent ?? "")
 		) as HTMLButtonElement | undefined;
 		await act(async () => {
@@ -627,7 +627,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		});
 		expect(container.textContent).toContain("fr-de.tzf");
 
-		const filterAll = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+		const filterAll = Array.from(container.querySelectorAll(".liber-voice-filter-chips button")).find((b) =>
 			/^all/i.test(b.textContent ?? "")
 		) as HTMLButtonElement | undefined;
 		await act(async () => {
@@ -764,7 +764,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 		expect(container.textContent).toContain("Boom!");
 		shouldThrow = false;
-		const okBtn = container.querySelector(".liber-stt-error-boundary button") as HTMLButtonElement;
+		const okBtn = container.querySelector(".liber-voice-error-boundary button") as HTMLButtonElement;
 		await act(async () => {
 			okBtn.click();
 		});
@@ -774,7 +774,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		extraBtn?.click();
 		expect(onIconClick).toHaveBeenCalledTimes(1);
 
-		const navBtns = Array.from(container.querySelectorAll("button.liber-stt-nav-button")) as HTMLButtonElement[];
+		const navBtns = Array.from(container.querySelectorAll("button.liber-voice-nav-button")) as HTMLButtonElement[];
 		navBtns[0]?.click();
 		navBtns[1]?.click();
 		navBtns[2]?.click();
@@ -789,7 +789,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 	it("opens and closes SttSidebarView cleanly with ViewSetupService", async () => {
 		const app = new App();
 		const snapshot = makeSnapshot();
-		const plugin = new TestPlugin(app as any, { id: "liber-stt" });
+		const plugin = new TestPlugin(app as any, { id: "liber-voice" });
 		URL.createObjectURL = vi.fn(() => "blob:wav-url");
 		URL.revokeObjectURL = vi.fn();
 		plugin.controller = {
@@ -862,11 +862,11 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		await act(async () => {
 			await view.onOpen();
 		});
-		const mountEl = viewContent.querySelector(".liber-stt-react-root");
+		const mountEl = viewContent.querySelector(".liber-voice-react-root");
 		expect(mountEl).toBeTruthy();
 
 		// Exercise Dictate tab handlers wired in SttRoot
-		const micBtn = viewContent.querySelector(".liber-stt-mic-fab") as HTMLButtonElement | null;
+		const micBtn = viewContent.querySelector(".liber-voice-mic-fab") as HTMLButtonElement | null;
 		micBtn?.click();
 		for (const sel of Array.from(viewContent.querySelectorAll("select"))) {
 			const opts = Array.from(sel.options).map((o) => o.value);
@@ -882,7 +882,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 				});
 			}
 		}
-		(viewContent.querySelector(".liber-stt-mic-select-wrap button") as HTMLButtonElement | null)?.click();
+		(viewContent.querySelector(".liber-voice-mic-select-wrap button") as HTMLButtonElement | null)?.click();
 		for (const pat of [
 			/mode:/i,
 			/audio:/i,
@@ -909,7 +909,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 				.find((b) => pat.test(b.textContent ?? ""))
 				?.click();
 		}
-		const dropZone = viewContent.querySelector(".liber-stt-dropzone") as HTMLElement | null;
+		const dropZone = viewContent.querySelector(".liber-voice-dropzone") as HTMLElement | null;
 		if (dropZone) {
 			const extFile = new File(["wav"], "root-drop.wav", { type: "audio/wav" });
 			await act(async () => {

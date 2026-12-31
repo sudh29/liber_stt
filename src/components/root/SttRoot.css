@@ -1,17 +1,17 @@
 /* ========== Root Shell & Bounded Viewport Sizing (Fixes Bottom Cropping) ========== */
 
-body .workspace-split .workspace-leaf .workspace-leaf-content.liber-stt,
-body .workspace-leaf-content.liber-stt {
+body .workspace-split .workspace-leaf .workspace-leaf-content.liber-voice,
+body .workspace-leaf-content.liber-voice {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 	overflow: hidden;
 }
 
-body .workspace-split .workspace-leaf .workspace-leaf-content .view-content.liber-stt,
-body .workspace-leaf-content .view-content.liber-stt,
-body .view-content.liber-stt,
-.view-content.liber-stt {
+body .workspace-split .workspace-leaf .workspace-leaf-content .view-content.liber-voice,
+body .workspace-leaf-content .view-content.liber-voice,
+body .view-content.liber-voice,
+.view-content.liber-voice {
 	flex: 1 1 0;
 	height: auto;
 	max-height: 100%;
@@ -22,7 +22,7 @@ body .view-content.liber-stt,
 	overflow: hidden;
 }
 
-.liber-stt-container {
+.liber-voice-container {
 	flex: 1 1 0;
 	display: flex;
 	flex-direction: column;
@@ -33,7 +33,7 @@ body .view-content.liber-stt,
 	overflow: hidden;
 }
 
-.liber-stt .liber-stt-view-shell {
+.liber-voice .liber-voice-view-shell {
 	container: stt-shell / inline-size;
 	flex: 1 1 0;
 	display: flex;
@@ -50,7 +50,7 @@ body .view-content.liber-stt,
 	transition: background 0.45s ease;
 }
 
-.liber-stt .liber-stt-view-shell.is-listening {
+.liber-voice .liber-voice-view-shell.is-listening {
 	background: radial-gradient(
 		circle at 50% 10%,
 		rgba(220, 62, 62, 0.12) 0%,
@@ -58,7 +58,7 @@ body .view-content.liber-stt,
 	);
 }
 
-.liber-stt .liber-stt-nav-header-bar {
+.liber-voice .liber-voice-nav-header-bar {
 	flex: 0 0 auto;
 	width: 100%;
 	display: flex;
@@ -70,7 +70,7 @@ body .view-content.liber-stt,
 	z-index: 10;
 }
 
-.liber-stt .liber-stt-main-content {
+.liber-voice .liber-voice-main-content {
 	flex: 1 1 0;
 	width: 100%;
 	min-height: 0;
@@ -80,25 +80,25 @@ body .view-content.liber-stt,
 	position: relative;
 }
 
-.liber-stt-error-boundary {
+.liber-voice-error-boundary {
 	padding: 16px;
 	text-align: center;
 	color: var(--text-error);
 }
 
-.liber-stt-error-title {
+.liber-voice-error-title {
 	font-weight: 600;
 	margin-bottom: 8px;
 }
 
-.liber-stt-error-detail {
+.liber-voice-error-detail {
 	font-size: 11px;
 	white-space: pre-wrap;
 	color: var(--text-muted);
 	margin-bottom: 12px;
 }
 
-.liber-stt-clipboard-hidden {
+.liber-voice-clipboard-hidden {
 	position: fixed;
 	left: -9999px;
 	top: -9999px;
@@ -106,22 +106,22 @@ body .view-content.liber-stt,
 	pointer-events: none;
 }
 
-.status-bar-item.liber-stt-status-bar {
+.status-bar-item.liber-voice-status-bar {
 	cursor: pointer;
 	padding: 0 8px;
 	border-radius: 4px;
 	font-weight: 500;
 }
 
-.status-bar-item.liber-stt-status-bar.is-listening {
+.status-bar-item.liber-voice-status-bar.is-listening {
 	color: var(--text-error, #d13438);
 	font-weight: 600;
 }
 
 /* ========== Prose-Native Clickable Word Timestamps ========== */
 
-.liber-stt button.liber-stt-word-btn,
-button.liber-stt-word-btn {
+.liber-voice button.liber-voice-word-btn,
+button.liber-voice-word-btn {
 	appearance: none;
 	-webkit-appearance: none;
 	background: transparent;
@@ -144,27 +144,27 @@ button.liber-stt-word-btn {
 	transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.liber-stt button.liber-stt-word-btn:hover,
-button.liber-stt-word-btn:hover {
+.liber-voice button.liber-voice-word-btn:hover,
+button.liber-voice-word-btn:hover {
 	background-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.16);
 }
 
-.liber-stt button.liber-stt-word-btn.is-playing,
-button.liber-stt-word-btn.is-playing {
+.liber-voice button.liber-voice-word-btn.is-playing,
+button.liber-voice-word-btn.is-playing {
 	background-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.28);
 	color: var(--text-normal);
 }
 
-.liber-stt button.liber-stt-word-btn:focus-visible,
-button.liber-stt-word-btn:focus-visible {
+.liber-voice button.liber-voice-word-btn:focus-visible,
+button.liber-voice-word-btn:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.liber-stt *,
-	.liber-stt *::before,
-	.liber-stt *::after {
+	.liber-voice *,
+	.liber-voice *::before,
+	.liber-voice *::after {
 		transition-duration: 0.01ms !important;
 		animation-duration: 0.01ms !important;
 	}

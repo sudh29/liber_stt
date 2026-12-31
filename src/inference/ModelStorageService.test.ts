@@ -40,7 +40,7 @@ describe("ModelStorageService", () => {
 
 	it("saves gzipped models unpacked to vault adapter, reads, lists, and deletes them", async () => {
 		const app = new App();
-		const plugin = new Plugin(app as any, { id: "liber-stt" });
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
 		const storage = new ModelStorageService(app as any, plugin as any);
 
 		const rawModel = new Uint8Array(64);
@@ -62,7 +62,7 @@ describe("ModelStorageService", () => {
 
 	it("falls back to Hugging Face mirror when primary GitHub download fails", async () => {
 		const app = new App();
-		const plugin = new Plugin(app as any, { id: "liber-stt" });
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
 		const storage = new ModelStorageService(app as any, plugin as any);
 
 		const rawVad = makeMockVadBytes();
@@ -88,7 +88,7 @@ describe("ModelStorageService", () => {
 
 	it("falls back to Obsidian requestUrl when fetch throws CORS/network error", async () => {
 		const app = new App();
-		const plugin = new Plugin(app as any, { id: "liber-stt" });
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
 		const storage = new ModelStorageService(app as any, plugin as any);
 
 		const rawPara = new Uint8Array(32);
@@ -115,7 +115,7 @@ describe("ModelStorageService", () => {
 
 	it("checks storage quota via navigator.storage.estimate and rejects downloads exceeding quota", async () => {
 		const app = new App();
-		const plugin = new Plugin(app as any, { id: "liber-stt" });
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
 		const storage = new ModelStorageService(app as any, plugin as any);
 
 		const unknownQuota = await storage.checkStorageQuota(1024);
@@ -143,7 +143,7 @@ describe("ModelStorageService", () => {
 
 	it("persists SHA-256 metadata and verifies valid vs corrupted model files", async () => {
 		const app = new App();
-		const plugin = new Plugin(app as any, { id: "liber-stt" });
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
 		const storage = new ModelStorageService(app as any, plugin as any);
 
 		const validTzf = new Uint8Array(64);

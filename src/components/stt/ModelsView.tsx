@@ -86,15 +86,15 @@ export function ModelsView({
 	const isDownloadingAny = Boolean(downloadProgress);
 
 	return (
-		<div className="liber-stt-models-page">
-			<div className="liber-stt-models-header">
+		<div className="liber-voice-models-page">
+			<div className="liber-voice-models-header">
 				<h2>{t("models.title")}</h2>
 				<p>{t("models.subtitle")}</p>
 			</div>
 
 			{downloadProgress ? (
-				<div className="liber-stt-download-banner" role="status" aria-live="polite">
-					<div className="liber-stt-download-top">
+				<div className="liber-voice-download-banner" role="status" aria-live="polite">
+					<div className="liber-voice-download-top">
 						<strong>{downloadProgress.file}</strong>
 						<span>
 							{downloadProgress.phase === "unpacking"
@@ -112,7 +112,7 @@ export function ModelsView({
 				</div>
 			) : null}
 
-			<div className="liber-stt-import-row">
+			<div className="liber-voice-import-row">
 				<button
 					type="button"
 					disabled={isDownloadingAny}
@@ -133,7 +133,7 @@ export function ModelsView({
 					ref={importInputRef}
 					type="file"
 					accept=".tzf,.onnx,.tpar,.bin,.gz"
-					className="liber-stt-hidden-input"
+					className="liber-voice-hidden-input"
 					aria-label="Import local TinyASR model file"
 					onChange={(e) => {
 						const file = e.target.files?.[0];
@@ -144,32 +144,32 @@ export function ModelsView({
 			</div>
 
 			{integrityReport ? (
-				<div className="liber-stt-integrity-banner" role="status">
+				<div className="liber-voice-integrity-banner" role="status">
 					{integrityReport.corrupted.length > 0
 						? `Corrupted: ${integrityReport.corrupted.join(", ")}`
 						: `All ${integrityReport.valid.length} installed model(s) verified intact.`}
 				</div>
 			) : null}
 
-			<section className="liber-stt-models-section">
+			<section className="liber-voice-models-section">
 				<h3>{t("models.coreTitle")}</h3>
-				<ul className="liber-stt-model-list">
+				<ul className="liber-voice-model-list">
 					{CORE_HELPERS.map((helper) => {
 						const installed = installedModels.has(helper.file);
 						return (
-							<li key={helper.file} className="liber-stt-model-item">
-								<div className="liber-stt-model-info">
-									<div className="liber-stt-model-name">
+							<li key={helper.file} className="liber-voice-model-item">
+								<div className="liber-voice-model-info">
+									<div className="liber-voice-model-name">
 										{helper.name}
 										<span
-											className={`liber-stt-badge ${installed ? "is-installed" : ""}`}
+											className={`liber-voice-badge ${installed ? "is-installed" : ""}`}
 										>
 											{installed ? t("models.installed") : `${helper.mb} MB`}
 										</span>
 									</div>
-									<div className="liber-stt-model-desc">{helper.desc}</div>
+									<div className="liber-voice-model-desc">{helper.desc}</div>
 								</div>
-								<div className="liber-stt-model-actions">
+								<div className="liber-voice-model-actions">
 									{installed ? (
 										<button
 											type="button"
@@ -195,13 +195,13 @@ export function ModelsView({
 				</ul>
 			</section>
 
-			<section className="liber-stt-models-section">
-				<div className="liber-stt-search-row">
-					<label htmlFor="liber-stt-model-search" className="liber-stt-sr-only">
+			<section className="liber-voice-models-section">
+				<div className="liber-voice-search-row">
+					<label htmlFor="liber-voice-model-search" className="liber-voice-sr-only">
 						{t("models.searchPlaceholder")}
 					</label>
 					<input
-						id="liber-stt-model-search"
+						id="liber-voice-model-search"
 						type="search"
 						placeholder={t("models.searchPlaceholder")}
 						value={query}
@@ -209,7 +209,7 @@ export function ModelsView({
 					/>
 				</div>
 
-				<div className="liber-stt-filter-chips" role="group" aria-label="Filter language packs">
+				<div className="liber-voice-filter-chips" role="group" aria-label="Filter language packs">
 					<button
 						type="button"
 						className={filterMode === "all" ? "is-active" : ""}
@@ -236,25 +236,25 @@ export function ModelsView({
 					</button>
 				</div>
 
-				<ul className="liber-stt-model-list">
+				<ul className="liber-voice-model-list">
 					{filteredModels.map((spec) => {
 						const installed = installedModels.has(spec.file);
 						return (
-							<li key={spec.file} className="liber-stt-model-item">
-								<div className="liber-stt-model-info">
-									<div className="liber-stt-model-name">
+							<li key={spec.file} className="liber-voice-model-item">
+								<div className="liber-voice-model-info">
+									<div className="liber-voice-model-name">
 										{spec.name}
 										<span
-											className={`liber-stt-badge ${installed ? "is-installed" : ""}`}
+											className={`liber-voice-badge ${installed ? "is-installed" : ""}`}
 										>
 											{installed ? t("models.installed") : `${spec.mb} MB`}
 										</span>
 									</div>
-									<div className="liber-stt-model-desc">
+									<div className="liber-voice-model-desc">
 										{spec.file} · {spec.langs.join(", ")}
 									</div>
 								</div>
-								<div className="liber-stt-model-actions">
+								<div className="liber-voice-model-actions">
 									{installed ? (
 										<button
 											type="button"
@@ -281,9 +281,9 @@ export function ModelsView({
 			</section>
 
 			{capabilities ? (
-				<details className="liber-stt-diagnostics">
+				<details className="liber-voice-diagnostics">
 					<summary>{t("models.diagnosticsTitle")}</summary>
-					<dl className="liber-stt-diag-grid">
+					<dl className="liber-voice-diag-grid">
 						<dt>Platform</dt>
 						<dd>{capabilities.osClass}</dd>
 						<dt>WASM backend</dt>

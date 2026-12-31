@@ -1,10 +1,10 @@
 /* ========== Compact Material 3 Audio Player Bar (Inspired by Liber Music) ========== */
 
-.liber-stt .liber-stt-hidden-audio {
+.liber-voice .liber-voice-hidden-audio {
 	display: none;
 }
 
-.liber-stt .liber-stt-player-card {
+.liber-voice .liber-voice-player-card {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -16,14 +16,14 @@
 	flex-shrink: 0;
 }
 
-.liber-stt .liber-stt-player-main {
+.liber-voice .liber-voice-player-main {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	min-width: 0;
 }
 
-.liber-stt button.liber-stt-player-play-btn {
+.liber-voice button.liber-voice-player-play-btn {
 	flex: 0 0 auto;
 	width: 32px;
 	height: 32px;
@@ -42,21 +42,21 @@
 	transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease;
 }
 
-.liber-stt button.liber-stt-player-play-btn:hover {
+.liber-voice button.liber-voice-player-play-btn:hover {
 	transform: scale(1.07);
 	filter: brightness(1.08);
 }
 
-.liber-stt button.liber-stt-player-play-btn:active {
+.liber-voice button.liber-voice-player-play-btn:active {
 	transform: scale(0.94);
 }
 
-.liber-stt button.liber-stt-player-play-btn svg {
+.liber-voice button.liber-voice-player-play-btn svg {
 	width: 15px;
 	height: 15px;
 }
 
-.liber-stt .liber-stt-player-scrubber {
+.liber-voice .liber-voice-player-scrubber {
 	flex: 1 1 auto;
 	min-width: 60px;
 	display: flex;
@@ -64,7 +64,7 @@
 }
 
 /* Native <input type="range"> styled per Modern Web Guidance slider specification */
-.liber-stt input[type="range"].liber-stt-range-slider {
+.liber-voice input[type="range"].liber-voice-range-slider {
 	--slider-track-size: 4px;
 	--slider-thumb-size: 12px;
 	--slider-track-radius: 999px;
@@ -85,7 +85,7 @@
 	touch-action: none;
 }
 
-.liber-stt input[type="range"].liber-stt-range-slider::-webkit-slider-runnable-track {
+.liber-voice input[type="range"].liber-voice-range-slider::-webkit-slider-runnable-track {
 	height: var(--slider-track-size);
 	border: 0;
 	border-radius: var(--slider-track-radius);
@@ -96,7 +96,7 @@
 	);
 }
 
-.liber-stt input[type="range"].liber-stt-range-slider::-webkit-slider-thumb {
+.liber-voice input[type="range"].liber-voice-range-slider::-webkit-slider-thumb {
 	-webkit-appearance: none;
 	appearance: none;
 	width: var(--slider-thumb-size);
@@ -109,24 +109,24 @@
 	transition: transform 0.12s ease;
 }
 
-.liber-stt input[type="range"].liber-stt-range-slider:hover::-webkit-slider-thumb {
+.liber-voice input[type="range"].liber-voice-range-slider:hover::-webkit-slider-thumb {
 	transform: scale(1.2);
 }
 
-.liber-stt input[type="range"].liber-stt-range-slider::-moz-range-track {
+.liber-voice input[type="range"].liber-voice-range-slider::-moz-range-track {
 	height: var(--slider-track-size);
 	border: 0;
 	border-radius: var(--slider-track-radius);
 	background: var(--slider-track-color);
 }
 
-.liber-stt input[type="range"].liber-stt-range-slider::-moz-range-progress {
+.liber-voice input[type="range"].liber-voice-range-slider::-moz-range-progress {
 	height: var(--slider-track-size);
 	border-radius: var(--slider-track-radius);
 	background: var(--slider-fill-color);
 }
 
-.liber-stt input[type="range"].liber-stt-range-slider::-moz-range-thumb {
+.liber-voice input[type="range"].liber-voice-range-slider::-moz-range-thumb {
 	width: var(--slider-thumb-size);
 	height: var(--slider-thumb-size);
 	border-radius: 50%;
@@ -134,13 +134,13 @@
 	background: var(--slider-fill-color);
 }
 
-.liber-stt input[type="range"].liber-stt-range-slider:focus-visible {
+.liber-voice input[type="range"].liber-voice-range-slider:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
 	border-radius: 4px;
 }
 
-.liber-stt .liber-stt-player-time {
+.liber-voice .liber-voice-player-time {
 	flex: 0 0 auto;
 	font-size: 11px;
 	font-weight: 500;
@@ -149,7 +149,7 @@
 	white-space: nowrap;
 }
 
-.liber-stt button.liber-stt-player-speed-btn {
+.liber-voice button.liber-voice-player-speed-btn {
 	flex: 0 0 auto;
 	height: 24px;
 	min-height: 24px;
@@ -166,11 +166,11 @@
 	cursor: pointer;
 }
 
-.liber-stt button.liber-stt-player-speed-btn:hover {
+.liber-voice button.liber-voice-player-speed-btn:hover {
 	color: var(--text-normal);
 }
 
-.liber-stt .liber-stt-player-footer {
+.liber-voice .liber-voice-player-footer {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -179,7 +179,7 @@
 	border-top: 1px solid var(--background-modifier-border);
 }
 
-.liber-stt .liber-stt-saved-chip {
+.liber-voice .liber-voice-saved-chip {
 	font-size: 11px;
 	font-weight: 600;
 	color: var(--text-success, #2ea043);
@@ -192,7 +192,7 @@
 	white-space: nowrap;
 }
 
-.liber-stt button.liber-stt-chip-btn {
+.liber-voice button.liber-voice-chip-btn {
 	height: 26px;
 	min-height: 26px;
 	padding: 2px 10px;
@@ -206,25 +206,25 @@
 	cursor: pointer;
 }
 
-.liber-stt button.liber-stt-chip-btn.is-accent {
+.liber-voice button.liber-voice-chip-btn.is-accent {
 	border-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.45);
 	background: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.14);
 	color: var(--interactive-accent);
 }
 
-.liber-stt button.liber-stt-chip-btn.is-muted {
+.liber-voice button.liber-voice-chip-btn.is-muted {
 	color: var(--text-muted);
 }
 
 @media (pointer: coarse) {
-	.liber-stt button.liber-stt-player-play-btn {
+	.liber-voice button.liber-voice-player-play-btn {
 		width: 40px;
 		height: 40px;
 		min-width: 44px;
 		min-height: 44px;
 	}
-	.liber-stt button.liber-stt-player-speed-btn,
-	.liber-stt button.liber-stt-chip-btn {
+	.liber-voice button.liber-voice-player-speed-btn,
+	.liber-voice button.liber-voice-chip-btn {
 		min-height: 36px;
 	}
 }

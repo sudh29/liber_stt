@@ -18,7 +18,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 
 	if (typeof document !== "undefined") {
 		try {
-			const textArea = createEl("textarea", { cls: "liber-stt-clipboard-hidden" });
+			const textArea = createEl("textarea", { cls: "liber-voice-clipboard-hidden" });
 			textArea.value = text;
 			textArea.setAttribute("readonly", "");
 			document.body.appendChild(textArea);

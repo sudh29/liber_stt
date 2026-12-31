@@ -1,13 +1,13 @@
 import { App, Notice, PluginSettingTab, type SettingDefinitionItem } from "obsidian";
 import { getAllKnownLanguageOptions, resolveModelForLanguage, TINYASR_MODELS } from "@/constants";
-import type LiberSttPlugin from "@/main";
+import type LiberVoicePlugin from "@/main";
 import { t } from "@/utils/i18n/i18n";
 import { sanitizePluginSubdir, sanitizeVaultFolderPath } from "@/utils/path";
 
 export class SttSettingTab extends PluginSettingTab {
 	constructor(
 		app: App,
-		private readonly plugin: LiberSttPlugin
+		private readonly plugin: LiberVoicePlugin
 	) {
 		super(app, plugin);
 	}

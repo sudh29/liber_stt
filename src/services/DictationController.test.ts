@@ -31,7 +31,7 @@ describe("DictationController", () => {
 		const editor = new MockEditor("Morning thoughts:", 17);
 		app.workspace.setActiveView(new MarkdownView(note, editor as any));
 
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		const controller = new DictationController(app as any, plugin as any);
 
 		// Seed local models
@@ -88,7 +88,7 @@ describe("DictationController", () => {
 
 	it("transcribes vault WAV file offline via TinyASR file API", async () => {
 		const app = new App();
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		const controller = new DictationController(app as any, plugin as any);
 
 		const validVad = createMockVadBytes();
@@ -122,7 +122,7 @@ describe("DictationController", () => {
 		const editor = new MockEditor("Intro", 5);
 		app.workspace.setActiveView(new MarkdownView(note, editor as any));
 
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		plugin.settings.defaultLanguage = "auto";
 		plugin.settings.saveAudioClips = true;
 		plugin.settings.audioClipsFolder = "Voice Clips";
@@ -191,7 +191,7 @@ describe("DictationController", () => {
 		const editor = new MockEditor("", 0);
 		app.workspace.setActiveView(new MarkdownView(note, editor as any));
 
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		plugin.settings.defaultLanguage = "auto";
 		plugin.settings.insertionMode = "commit-only";
 		const controller = new DictationController(app as any, plugin as any);
@@ -259,7 +259,7 @@ describe("DictationController", () => {
 
 	it("handles real WASM init/load error propagation and audioCapture error recovery", async () => {
 		const app = new App();
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		const controller = new DictationController(app as any, plugin as any);
 
 		await controller.modelStorage.saveModel("silero_vad.onnx", createMockVadBytes(9));
@@ -318,7 +318,7 @@ describe("DictationController extended workflows", () => {
 	it("refreshes input devices into snapshot", async () => {
 		const app = new App();
 		const plugin = {
-			manifest: { id: "liber-stt", dir: ".obsidian/plugins/liber-stt" },
+			manifest: { id: "liber-voice", dir: ".obsidian/plugins/liber-voice" },
 			settings: makeFullPluginSettings(),
 			saveSettings: vi.fn().mockResolvedValue(undefined),
 		};
@@ -344,7 +344,7 @@ describe("DictationController extended workflows", () => {
 	it("appends current or explicit transcript to daily note", async () => {
 		const app = new App();
 		const plugin = {
-			manifest: { id: "liber-stt", dir: ".obsidian/plugins/liber-stt" },
+			manifest: { id: "liber-voice", dir: ".obsidian/plugins/liber-voice" },
 			settings: makeFullPluginSettings(),
 			saveSettings: vi.fn().mockResolvedValue(undefined),
 		};
@@ -363,7 +363,7 @@ describe("DictationController extended workflows", () => {
 	it("verifies installed models and surfaces download failures safely", async () => {
 		const app = new App();
 		const plugin = {
-			manifest: { id: "liber-stt", dir: ".obsidian/plugins/liber-stt" },
+			manifest: { id: "liber-voice", dir: ".obsidian/plugins/liber-voice" },
 			settings: makeFullPluginSettings(),
 			saveSettings: vi.fn().mockResolvedValue(undefined),
 		};
