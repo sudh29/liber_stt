@@ -238,10 +238,10 @@ button.liber-voice-word-btn:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.liber-voice *,
-	.liber-voice *::before,
-	.liber-voice *::after {
-		transition-duration: 0.01ms !important;
-		animation-duration: 0.01ms !important;
+	.liber-voice.liber-voice-container.liber-voice-react-root *,
+	.liber-voice.liber-voice-container.liber-voice-react-root *::before,
+	.liber-voice.liber-voice-container.liber-voice-react-root *::after {
+		transition-duration: 0.01ms;
+		animation-duration: 0.01ms;
 	}
 }

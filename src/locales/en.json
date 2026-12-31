@@ -102,7 +102,7 @@
 	"settings.modelsSubdir.desc": "Subfolder inside the plugin directory used to cache downloaded models.",
 	"notice.dictationStarted": "Listening locally…",
 	"notice.dictationStopped": "Dictation finished.",
-	"notice.noActiveEditor": "No active Markdown editor; transcript is preserved in the Liber STT sidebar.",
+	"notice.noActiveEditor": "No active Markdown editor; transcript is preserved in the Liber Voice sidebar.",
 	"notice.insertedText": "Inserted transcript into note.",
 	"notice.appendedDailyNote": "Appended transcript to daily note ({path}).",
 	"notice.audioSavedToVault": "Saved audio clip to {path}.",

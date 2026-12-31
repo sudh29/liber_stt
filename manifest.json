@@ -1,7 +1,7 @@
 {
 	"id": "liber-voice",
 	"name": "Liber Voice",
-	"version": "1.5.1",
+	"version": "1.5.2",
 	"minAppVersion": "1.13.4",
 	"description": "Cross-platform on-device voice dictation and audio transcription powered by Telegram TinyASR.",
 	"author": "Liber Primus",
