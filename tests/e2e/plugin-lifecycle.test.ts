@@ -74,6 +74,9 @@ describe("E2E: Liber Voice Plugin Lifecycle & UI", () => {
 		});
 		expect(screen.getByRole("button", { name: /pick vault audio file/i })).toBeTruthy();
 
-		plugin.onunload();
+		await act(async () => {
+			plugin.onunload();
+			await Promise.resolve();
+		});
 	});
 });
