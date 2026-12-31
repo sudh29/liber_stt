@@ -16,6 +16,8 @@ describe("E2E: Liber Voice Plugin Lifecycle & UI", () => {
 		await plugin.onload();
 
 		expect(plugin.commands.some((c) => c.id === "toggle-dictation")).toBe(true);
+		expect(plugin.commands.some((c) => c.id === "dictate-to-cursor")).toBe(true);
+		expect(plugin.commands.some((c) => c.id === "dictate-in-sidebar")).toBe(true);
 		expect(plugin.commands.some((c) => c.id === "open-view")).toBe(true);
 		expect(plugin.commands.some((c) => c.id === "transcribe-file")).toBe(true);
 		expect(plugin.commands.some((c) => c.id === "insert-last")).toBe(true);

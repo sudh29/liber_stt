@@ -75,6 +75,7 @@ function makeSnapshot(overrides: Partial<DictationSnapshot> = {}): DictationSnap
 		durationSec: 4,
 		meter: { peak: 0.5, rms: 0.3, dbFs: -10 },
 		targetNotePath: "Notes/Today.md",
+		activeInsertionMode: null,
 		fileProgress: 0,
 		lastRtf: 0.2,
 		hasRecordedAudio: true,
@@ -953,6 +954,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 				capturedMissingHandler = fn;
 			},
 			refreshLocalState: vi.fn().mockResolvedValue(undefined),
+			consumePendingModelsTab: vi.fn().mockReturnValue(false),
 			getCapabilities: () => makeCapabilities(),
 			getInstalledModelNames: () => new Set<string>(["silero_vad.onnx", "en-ru-uk.tzf"]),
 			getDownloadProgress: () => null,
@@ -1255,6 +1257,16 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		});
 		expect(plugin.controller.downloadRequiredModelsForLanguage).toHaveBeenCalled();
 
+		await act(async () => {
+			await view.onClose();
+		});
+
+		// Pending models tab flag opens sidebar directly to Models view
+		plugin.controller.consumePendingModelsTab = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+		await act(async () => {
+			await view.onOpen();
+		});
+		expect(viewContent.textContent).toContain("TinyASR offline models");
 		await act(async () => {
 			await view.onClose();
 		});

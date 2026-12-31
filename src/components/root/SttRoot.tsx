@@ -32,6 +32,9 @@ export function SttRoot({ view }: SttRootProps) {
 		const unsubSnap = controller.subscribe((next) => setSnapshot(next));
 		const unsubDl = controller.subscribeDownloads((p) => setDownloadProgress(p));
 		controller.setMissingModelHandler(() => setActiveTab("models"));
+		if (controller.consumePendingModelsTab()) {
+			setActiveTab("models");
+		}
 		void controller.refreshLocalState();
 		return () => {
 			unsubSnap();

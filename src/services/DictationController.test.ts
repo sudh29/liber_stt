@@ -697,4 +697,79 @@ describe("DictationController extended workflows", () => {
 		await controller.dispose();
 		vi.restoreAllMocks();
 	});
+
+	it("supports per-session insertionModeOverride without mutating saved settings", async () => {
+		const app = new App();
+		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		plugin.settings.insertionMode = "manual";
+		const controller = new DictationController(app as any, plugin as any);
+
+		const openSidebarSpy = vi.fn();
+		controller.setOpenSidebarHandler(openSidebarSpy);
+
+		// Missing models trigger sidebar opener + pending models tab flag
+		await controller.startDictation({ insertionModeOverride: "live-cursor" });
+		expect(openSidebarSpy).toHaveBeenCalledTimes(1);
+		expect(controller.consumePendingModelsTab()).toBe(true);
+		expect(controller.consumePendingModelsTab()).toBe(false);
+
+		// Install minimal valid model files
+		const validTzf = new Uint8Array(32);
+		validTzf.set(new TextEncoder().encode("TZF7"));
+		await controller.modelStorage.saveModel("silero_vad.onnx", createMockVadBytes());
+		await controller.modelStorage.saveModel("en-ru-uk.tzf", validTzf);
+		await controller.refreshLocalState();
+
+		const file = new TFile("Notes/Target.md");
+		const editor = new MockEditor("Existing text", 13);
+		const view = new MarkdownView(file, editor as any);
+		app.workspace.setActiveView(view);
+
+		vi.spyOn(controller.audioCapture, "start").mockResolvedValue();
+		vi.spyOn(controller.audioCapture, "stop").mockResolvedValue();
+		vi.spyOn(controller.engine, "isInitialized").mockReturnValue(true);
+		vi.spyOn(controller.engine, "isModelLoaded").mockReturnValue(true);
+		vi.spyOn(controller.engine, "startSession").mockResolvedValue("en");
+		vi.spyOn(controller.engine, "finishSession").mockResolvedValue([
+			{ type: "commit", words: [{ text: "hello", start: 0, end: 0.4 }] },
+		]);
+
+		// Override to live-cursor while saved setting is "manual"
+		await controller.startDictation({ insertionModeOverride: "live-cursor" });
+		expect(controller.getSnapshot().activeInsertionMode).toBe("live-cursor");
+		expect(controller.getSnapshot().targetNotePath).toBe("Notes/Target.md");
+		expect(plugin.settings.insertionMode).toBe("manual");
+		await controller.stopDictation();
+		expect(editor.getValue()).toBe("Existing text hello ");
+		expect(controller.getSnapshot().activeInsertionMode).toBeNull();
+		expect(plugin.settings.insertionMode).toBe("manual");
+
+		// Override to manual while saved setting is "live-cursor"
+		plugin.settings.insertionMode = "live-cursor";
+		const before = editor.getValue();
+		await controller.startDictation({ insertionModeOverride: "manual" });
+		expect(controller.getSnapshot().activeInsertionMode).toBe("manual");
+		expect(controller.getSnapshot().targetNotePath).toBeNull();
+		expect(plugin.settings.insertionMode).toBe("live-cursor");
+		await controller.stopDictation();
+		expect(editor.getValue()).toBe(before);
+		expect(plugin.settings.insertionMode).toBe("live-cursor");
+
+		// Mid-session editor conflict triggers one-time notice and keeps transcript safe
+		vi.spyOn(controller.engine, "pushAudio").mockResolvedValue([
+			{ type: "commit", words: [{ text: "first", start: 0, end: 0.3 }] },
+		]);
+		await controller.startDictation({ insertionModeOverride: "live-cursor" });
+		const internals = controller as unknown as {
+			syncEditedTranscriptToEditor: (c: string, f: string, u?: boolean) => void;
+		};
+		internals.syncEditedTranscriptToEditor("first", "first", true);
+		editor.setValue("Externally modified content");
+		internals.syncEditedTranscriptToEditor("first second", "first second", true);
+		expect(controller.editorService.hasActiveAnchor()).toBe(false);
+		await controller.stopDictation();
+
+		await controller.dispose();
+		vi.restoreAllMocks();
+	});
 });

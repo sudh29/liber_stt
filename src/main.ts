@@ -20,6 +20,7 @@ export default class LiberVoicePlugin extends Plugin {
 	async onload(): Promise<void> {
 		await this.loadSettings();
 		this.controller = new DictationController(this.app, this);
+		this.controller.setOpenSidebarHandler(() => this.activateView());
 
 		this.registerView(VIEW_TYPE_STT, (leaf) => new SttSidebarView(leaf, this));
 
@@ -32,6 +33,27 @@ export default class LiberVoicePlugin extends Plugin {
 			name: t("commands.toggleDictation"),
 			callback: () => {
 				void this.controller.toggleDictation();
+			},
+		});
+
+		this.addCommand({
+			id: "dictate-to-cursor",
+			name: t("commands.dictateToCursor"),
+			editorCallback: () => {
+				void this.controller.toggleDictation({ insertionModeOverride: "live-cursor" });
+			},
+		});
+
+		this.addCommand({
+			id: "dictate-in-sidebar",
+			name: t("commands.dictateInSidebar"),
+			callback: () => {
+				const status = this.controller.getSnapshot().status;
+				const stopping = status === "starting" || status === "listening";
+				if (!stopping) {
+					void this.activateView();
+				}
+				void this.controller.toggleDictation({ insertionModeOverride: "manual" });
 			},
 		});
 
@@ -102,7 +124,17 @@ export default class LiberVoicePlugin extends Plugin {
 			this.unsubscribeStatus = this.controller.subscribe((snap) => {
 				if (!this.statusBarEl) return;
 				const listening = snap.status === "listening" || snap.status === "starting";
-				this.statusBarEl.setText(listening ? "● Dictating…" : "Voice");
+				let label = "Voice";
+				if (listening) {
+					if (snap.activeInsertionMode === "live-cursor" && snap.targetNotePath) {
+						label = "● Dictating → Note";
+					} else if (snap.activeInsertionMode === "manual") {
+						label = "● Dictating (Panel)";
+					} else {
+						label = "● Dictating…";
+					}
+				}
+				this.statusBarEl.setText(label);
 				this.statusBarEl.toggleClass("is-listening", listening);
 			});
 		}

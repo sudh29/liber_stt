@@ -1,3 +1,5 @@
+import type { InsertionMode } from "./settings";
+
 /**
  * Core Speech-to-Text domain types shared across audio capture, inference engine,
  * Obsidian editor integration, and UI layers.
@@ -138,6 +140,7 @@ export interface DictationSnapshot {
 	durationSec: number;
 	meter: AudioMeterSample;
 	targetNotePath: string | null;
+	activeInsertionMode: InsertionMode | null;
 	fileProgress: number;
 	lastRtf: number | null;
 	hasRecordedAudio: boolean;

@@ -35,6 +35,7 @@ import type {
 	AudioMeterSample,
 	DictationHistoryEntry,
 	DictationSnapshot,
+	InsertionMode,
 	InstalledModelInfo,
 	LanguageDetectionResult,
 	ModelDownloadProgress,
@@ -83,6 +84,9 @@ export class DictationController {
 	private sessionActive = false;
 	private sessionLang = "en";
 	private sessionModelFile = "en-ru-uk.tzf";
+	private sessionInsertionMode: InsertionMode | null = null;
+	private conflictNoticeShown = false;
+	private pendingModelsTab = false;
 	private lidStep = 0;
 	private lidBusy = false;
 	private lidConfirmed = false;
@@ -90,6 +94,7 @@ export class DictationController {
 	private pushChain: Promise<void> = Promise.resolve();
 	private pendingLidPromise: Promise<void> | null = null;
 	private missingModelHandler?: (modelFile: string) => void;
+	private openSidebarHandler?: () => void | Promise<void>;
 	private activePreviewObjectUrl: string | null = null;
 
 	constructor(
@@ -124,6 +129,7 @@ export class DictationController {
 			durationSec: 0,
 			meter: { ...INITIAL_METER },
 			targetNotePath: null,
+			activeInsertionMode: null,
 			fileProgress: 0,
 			lastRtf: null,
 			hasRecordedAudio: false,
@@ -136,6 +142,20 @@ export class DictationController {
 
 	setMissingModelHandler(handler: (modelFile: string) => void): void {
 		this.missingModelHandler = handler;
+	}
+
+	setOpenSidebarHandler(handler: () => void | Promise<void>): void {
+		this.openSidebarHandler = handler;
+	}
+
+	consumePendingModelsTab(): boolean {
+		const pending = this.pendingModelsTab;
+		this.pendingModelsTab = false;
+		return pending;
+	}
+
+	getEffectiveInsertionMode(): InsertionMode {
+		return this.sessionInsertionMode ?? this.plugin.settings.insertionMode;
 	}
 
 	subscribe(listener: (snapshot: DictationSnapshot) => void): () => void {
@@ -331,15 +351,15 @@ export class DictationController {
 		this.emitSnapshot();
 	}
 
-	async toggleDictation(): Promise<void> {
+	async toggleDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
 		if (this.sessionActive || this.snapshot.status === "starting" || this.snapshot.status === "listening") {
 			await this.stopDictation();
 		} else {
-			await this.startDictation();
+			await this.startDictation(options);
 		}
 	}
 
-	async startDictation(): Promise<void> {
+	async startDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
 		if (this.sessionActive) return;
 
 		if (this.installedModelsCache.size === 0) {
@@ -366,12 +386,20 @@ export class DictationController {
 				errorMessage: msg,
 				activeModelFile: modelFile,
 			});
+			this.pendingModelsTab = true;
+			void this.openSidebarHandler?.();
 			this.missingModelHandler?.(missing);
 			return;
 		}
 
 		this.revokeAudioPreviewUrl();
-		const targetNotePath = this.editorService.captureSessionAnchor();
+		const effectiveMode: InsertionMode =
+			options?.insertionModeOverride ?? this.plugin.settings.insertionMode;
+		this.sessionInsertionMode = effectiveMode;
+		this.conflictNoticeShown = false;
+
+		const targetNotePath =
+			effectiveMode === "manual" ? null : this.editorService.captureSessionAnchor();
 		const noteContext = this.contextService.getActiveNoteContext(
 			this.plugin.settings.enableContextBiasing
 		);
@@ -409,6 +437,7 @@ export class DictationController {
 			durationSec: 0,
 			meter: { ...INITIAL_METER },
 			targetNotePath,
+			activeInsertionMode: effectiveMode,
 			hasRecordedAudio: false,
 			audioPreviewUrl: null,
 			savedAudioVaultPath: null,
@@ -463,6 +492,7 @@ export class DictationController {
 			}
 
 			const langDisplay = formatLanguageDisplayName(resolved);
+			const targetName = targetNotePath?.split("/").pop() ?? targetNotePath;
 			this.patchSnapshot({
 				status: "listening",
 				statusDetail: isAuto
@@ -470,10 +500,18 @@ export class DictationController {
 					: `Listening locally (${langDisplay})…`,
 				hasRecordedAudio: this.recordedChunks.length > 0,
 			});
-			new Notice(t("notice.dictationStarted"), 2000);
+			if (effectiveMode === "live-cursor" && targetName) {
+				new Notice(tWithParams("notice.dictationStartedNote", { note: targetName }), 2200);
+			} else if (effectiveMode === "manual") {
+				new Notice(t("notice.dictationStartedPanel"), 2200);
+			} else {
+				new Notice(t("notice.dictationStarted"), 2000);
+			}
 		} catch (error) {
 			this.sessionActive = false;
 			this.sessionReady = false;
+			this.sessionInsertionMode = null;
+			this.conflictNoticeShown = false;
 			this.wakeLock.setActive(false);
 			await this.audioCapture.stop();
 			const message = error instanceof Error ? error.message : String(error);
@@ -481,6 +519,7 @@ export class DictationController {
 			this.patchSnapshot({
 				status: "error",
 				statusDetail: message,
+				activeInsertionMode: null,
 				errorMessage: message,
 			});
 		}
@@ -524,10 +563,12 @@ export class DictationController {
 				savedClip = await this.saveRecordedClipToVault();
 			}
 
+			const effectiveMode = this.getEffectiveInsertionMode();
+			const targetPath = this.snapshot.targetNotePath;
 			const { inserted, conflict } = await this.editorService.finalizeSessionAnchor(
 				finalText,
 				{
-					mode: this.plugin.settings.insertionMode,
+					mode: effectiveMode,
 					smartSpacing: this.plugin.settings.smartSpacing,
 					trailingSpace: this.plugin.settings.trailingSpace,
 				},
@@ -535,13 +576,16 @@ export class DictationController {
 				this.plugin.settings.embedAudioLink
 			);
 
-			if (conflict && finalText) {
+			if (conflict && finalText && !this.conflictNoticeShown) {
 				new Notice(
-					"Note was edited during dictation; transcript kept safely in sidebar.",
+					t("notice.dictationConflictLive"),
 					5000
 				);
-			} else if (!inserted && finalText && this.plugin.settings.insertionMode !== "manual") {
+			} else if (!inserted && finalText && effectiveMode !== "manual") {
 				new Notice(t("notice.noActiveEditor"), 3500);
+			} else if (inserted && effectiveMode === "live-cursor" && targetPath) {
+				const targetName = targetPath.split("/").pop() ?? targetPath;
+				new Notice(tWithParams("notice.dictationStoppedNote", { note: targetName }), 2500);
 			}
 
 			if (finalText) {
@@ -563,18 +607,24 @@ export class DictationController {
 					? this.createAudioPreviewUrl(encodePcmToWavBlob(this.recordedChunks, TINYASR_SAMPLE_RATE))
 					: null;
 
+			this.sessionInsertionMode = null;
+			this.conflictNoticeShown = false;
 			this.patchSnapshot({
 				status: "idle",
 				statusDetail: finalText ? t("notice.dictationStopped") : t("dictate.status.idle"),
+				activeInsertionMode: null,
 				hasRecordedAudio: this.recordedChunks.length > 0,
 				audioPreviewUrl: previewUrl,
 				savedAudioVaultPath: savedClip ? savedClip.path : null,
 			});
 		} catch (error) {
+			this.sessionInsertionMode = null;
+			this.conflictNoticeShown = false;
 			const msg = error instanceof Error ? error.message : String(error);
 			this.patchSnapshot({
 				status: "error",
 				statusDetail: msg,
+				activeInsertionMode: null,
 				errorMessage: msg,
 			});
 		}
@@ -919,6 +969,8 @@ export class DictationController {
 
 	async dispose(): Promise<void> {
 		this.sessionActive = false;
+		this.sessionInsertionMode = null;
+		this.conflictNoticeShown = false;
 		this.cancelActiveDownload();
 		this.revokeAudioPreviewUrl();
 		this.wakeLock.destroy();
@@ -1029,19 +1081,33 @@ export class DictationController {
 		fullText: string,
 		committedUpdated = true
 	): void {
-		const mode = this.plugin.settings.insertionMode;
+		const mode = this.getEffectiveInsertionMode();
+		if (mode === "manual") return;
+
+		const hadAnchor = this.editorService.hasActiveAnchor();
+		let applied = true;
 		if (mode === "live-cursor") {
-			this.editorService.updateLiveDraft(fullText, {
+			applied = this.editorService.updateLiveDraft(fullText, {
 				mode,
 				smartSpacing: this.plugin.settings.smartSpacing,
 				trailingSpace: this.plugin.settings.trailingSpace,
 			});
 		} else if (mode === "commit-only" && committedUpdated) {
-			this.editorService.updateLiveDraft(committedText, {
+			applied = this.editorService.updateLiveDraft(committedText, {
 				mode,
 				smartSpacing: this.plugin.settings.smartSpacing,
 				trailingSpace: this.plugin.settings.trailingSpace,
 			});
+		}
+
+		if (
+			hadAnchor &&
+			!applied &&
+			!this.editorService.hasActiveAnchor() &&
+			!this.conflictNoticeShown
+		) {
+			this.conflictNoticeShown = true;
+			new Notice(t("notice.dictationConflictLive"), 5000);
 		}
 	}
 

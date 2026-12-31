@@ -387,7 +387,11 @@ export function DictationView({
 			<div className="liber-voice-transcript-card">
 				<div className="liber-voice-transcript-header">
 					<span className="liber-voice-target-pill">
-						{snapshot.targetNotePath ? `Note: ${snapshot.targetNotePath}` : "Sidebar preview"}
+						{snapshot.activeInsertionMode === "manual"
+							? "Side panel only"
+							: snapshot.targetNotePath
+								? `Writing to: ${snapshot.targetNotePath}`
+								: "Sidebar preview"}
 					</span>
 					<span className="liber-voice-header-meta">
 						{snapshot.detectedLanguage ? (
