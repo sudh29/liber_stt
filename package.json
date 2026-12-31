@@ -1,7 +1,7 @@
 {
-	"name": "liber-voice",
-	"version": "1.5.3",
-	"description": "Liber Voice for Obsidian. Cross-platform on-device voice dictation and audio transcription powered by Telegram TinyASR.",
+	"name": "liber-stt",
+	"version": "1.5.4",
+	"description": "Liber Voice — on-device speech-to-text (STT) dictation and audio transcription for Obsidian.",
 	"main": "main.js",
 	"type": "module",
 	"author": "Sudhanshu Chaudhary",

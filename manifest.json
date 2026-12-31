@@ -1,9 +1,9 @@
 {
-	"id": "liber-voice",
+	"id": "liber-stt",
 	"name": "Liber Voice",
-	"version": "1.5.3",
+	"version": "1.5.4",
 	"minAppVersion": "1.13.4",
-	"description": "Cross-platform on-device voice dictation and audio transcription powered by Telegram TinyASR.",
+	"description": "Cross-platform on-device speech-to-text (STT) dictation and audio transcription powered by Telegram TinyASR.",
 	"author": "Liber Primus",
 	"authorUrl": "https://github.com/sudh29",
 	"fundingUrl": "https://github.com/sponsors/sudh29",

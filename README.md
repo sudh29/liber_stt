@@ -2,7 +2,7 @@
 
 <div align="center">
     <p>
-        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.3-7f6df2?logo=obsidian" alt="Version 1.5.3"></a>
+        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.4-7f6df2?logo=obsidian" alt="Version 1.5.4"></a>
         <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-v1.13.4%2B-purple?logo=obsidian" alt="Obsidian minAppVersion: v1.13.4+"></a>
         <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
         <a href="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml"><img src="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml/badge.svg" alt="Node.js CI"></a>
@@ -13,7 +13,7 @@
         <img src="https://img.shields.io/badge/coverage-95.03%25%20stmts-brightgreen" alt="Coverage: 95.03% stmts">
         <img src="https://img.shields.io/badge/toolchain-Vite%2B%20%7C%20Oxc-orange" alt="Toolchain: Vite+ | Oxc">
     </p>
-    <p>A privacy-first, 100% on-device voice dictation and audio transcription plugin embedded directly in the Obsidian sidebar. Powered by Telegram's TinyASR running locally inside a single-threaded WebAssembly worker with zero cloud API keys, zero background telemetry, and cross-platform parity across Desktop Linux, Android, and iPadOS.</p>
+    <p>A privacy-first, 100% on-device <strong>speech-to-text (STT)</strong> dictation and audio transcription plugin embedded directly in the Obsidian sidebar. Powered by Telegram's TinyASR running locally inside a single-threaded WebAssembly worker with zero cloud API keys, zero background telemetry, and cross-platform parity across Desktop Linux, Android, and iPadOS.</p>
     <br>
     <a href="./images/banner.svg"><img src="./images/banner.svg" alt="Liber Voice Architecture Overview" width="850"></a>
 </div>
@@ -31,7 +31,7 @@
 
 ## 📑 Table of Contents
 
-- [✨ What's New in v1.5.3](#-whats-new-in-v153)
+- [✨ What's New in v1.5.4](#-whats-new-in-v154)
 - [📸 Preview](#-preview)
 - [📱 Platform Compatibility Matrix](#-platform-compatibility-matrix)
 - [🚀 Quick Start](#-quick-start)
@@ -47,10 +47,13 @@
 
 ---
 
-## ✨ What's New in v1.5.3
+## ✨ What's New in v1.5.4
+
+- **Speech-to-Text (STT) Tagline & Registry Alignment**: Updated the plugin description, README tagline, and banner to highlight on-device speech-to-text (STT), while keeping display name **Liber Voice** and plugin ID **`liber-stt`** aligned with the Obsidian Community Plugins directory entry.
+
+### Previous (v1.5.3)
 
 - **CSS Compatibility Fix**: Replaced `text-decoration` shorthand on inline editable transcript words with a universally supported dotted bottom border to clear the Obsidian 1.11.4 CSS lint warning.
-- **Unified `liber-voice` Identity**: Kept plugin ID (`liber-voice`), display name (`Liber Voice`), folder paths, and command IDs consistent across the manifest, docs, and bundle checks.
 
 ### Previous (v1.5.2)
 
@@ -88,7 +91,7 @@ Liber Voice delivers local, private voice dictation and file transcription direc
 | **Android** | Android System WebView (Chromium) | `AudioWorklet` (with `ScriptProcessorNode` fallback) | `relaxed-simd` / `simd128` | Screen Wake Lock support; Obsidian `requestUrl` CORS fallback for model mirrors |
 | **iPadOS / iOS** | WebKit (`WKWebView`) | `AudioWorklet` (Data URI fallback) / `ScriptProcessorNode` | `simd128` (iPadOS 16.4+) | Synchronous user-gesture `getUserMedia`; single-model RAM saver; `.m4a` Voice Memos support |
 
-> **Why single-threaded WASM?** Obsidian Desktop and Mobile WebViews do not run under `crossOriginIsolated` headers (`SharedArrayBuffer`), so `liber-voice` runs single-threaded TinyASR WebAssembly inside an off-main-thread classic Web Worker (`TinyAsrWorkerScript`) — keeping UI scrolling smooth and avoiding worker-CSP header issues across mobile WebViews.
+> **Why single-threaded WASM?** Obsidian Desktop and Mobile WebViews do not run under `crossOriginIsolated` headers (`SharedArrayBuffer`), so `liber-stt` runs single-threaded TinyASR WebAssembly inside an off-main-thread classic Web Worker (`TinyAsrWorkerScript`) — keeping UI scrolling smooth and avoiding worker-CSP header issues across mobile WebViews.
 
 ### Cross-Platform Manual QA Checklist
 
@@ -106,7 +109,7 @@ Automated CI verifies Linux CI (`ubuntu-latest`, Node `22.x` & `24.x`), happy-do
    - Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>P</kbd> and run `Liber Voice: Open voice sidebar`.
 2. **Download a Local Language Pack**:
    - No models are fetched in the background on startup.
-   - Click **Download required models** on the welcome banner (or open the **Models** tab) to download **Silero VAD**, **tinypar**, **tinylid**, and your language pack into `.obsidian/plugins/liber-voice/models/`.
+   - Click **Download required models** on the welcome banner (or open the **Models** tab) to download **Silero VAD**, **tinypar**, **tinylid**, and your language pack into `.obsidian/plugins/liber-stt/models/`.
 3. **Dictate or Transcribe**:
    - Switch to **Dictate**, pick your microphone and language (or **Auto-detect**), press **Start dictation**, and watch speech stream into your active Markdown note.
    - Or open **Transcribe**, pick an audio file from your vault or drop an `.m4a`, `.mp3`, `.wav`, or `.mp4` clip directly into the sidebar.
@@ -125,8 +128,8 @@ Automated CI verifies Linux CI (`ubuntu-latest`, Node `22.x` & `24.x`), happy-do
 
 ### Option 2: Manual Installation
 1. Download `main.js`, `manifest.json`, and `styles.css` from the [GitHub Releases](https://github.com/sudh29/liber_voice/releases) page (or build locally with `npm run build` from `dist/`).
-2. Inside your vault, create `.obsidian/plugins/liber-voice/`.
-3. Copy `main.js`, `manifest.json`, and `styles.css` into `<YourVault>/.obsidian/plugins/liber-voice/`.
+2. Inside your vault, create `.obsidian/plugins/liber-stt/`.
+3. Copy `main.js`, `manifest.json`, and `styles.css` into `<YourVault>/.obsidian/plugins/liber-stt/`.
 4. Reload plugins in Obsidian **Settings → Community plugins** and toggle **Liber Voice** on.
 
 ---
@@ -154,7 +157,7 @@ Automated CI verifies Linux CI (`ubuntu-latest`, Node `22.x` & `24.x`), happy-do
 - **Vault Fuzzy Picker & Drag-and-Drop**: Select files across your vault with [`AudioFileSuggestModal`](src/components/modal/AudioFileSuggestModal.ts), drop external files onto the Transcribe zone, track live batch progress + Real-Time Factor (`RTF`), and revisit offline history entries (`history.json`).
 
 ### 🧠 TinyASR Engine, Storage Integrity & Mobile Memory Safety
-- **Zero-Server-Request Startup**: Models are stored inside `.obsidian/plugins/liber-voice/models/` through Obsidian's `app.vault.adapter` (zero Node `fs`/`path` imports in `src/`) and are downloaded only on explicit user action.
+- **Zero-Server-Request Startup**: Models are stored inside `.obsidian/plugins/liber-stt/models/` through Obsidian's `app.vault.adapter` (zero Node `fs`/`path` imports in `src/`) and are downloaded only on explicit user action.
 - **CORS-Safe Mirror Fallback**: Streams download byte progress via `fetch()` (`Raw GitHub` → `Hugging Face` → custom mirror) and automatically falls back to Obsidian's CORS-free `requestUrl()` when WebView origins reject CDN redirects.
 - **Quota & SHA-256 Verification**: Checks available quota via `navigator.storage.estimate()`, records SHA-256 hashes + exact byte sizes inside `models-meta.json`, validates TZF/TPAR headers, and provides a 1-click **Verify integrity** check in the Models tab.
 - **Single-Model RAM Mode**: Unloads inactive `.tzf` weights before loading another language pack so peak WASM memory remains modest (~90–140 MB) on iPadOS and mobile WebViews.
@@ -167,12 +170,12 @@ Bind any command to custom hotkeys in **Obsidian Settings → Hotkeys**:
 
 | Command Name | Command ID | Action |
 | :--- | :--- | :--- |
-| **Toggle voice dictation** | `liber-voice:toggle-dictation` | Starts or stops live microphone dictation |
-| **Open voice sidebar** | `liber-voice:open-view` | Opens or focuses the Liber Voice sidebar |
-| **Transcribe vault audio file** | `liber-voice:transcribe-file` | Opens the fuzzy audio file picker and transcribes locally |
-| **Insert last transcript at cursor** | `liber-voice:insert-last` | Inserts the current/latest transcript into the active note |
-| **Append last transcript to daily note** | `liber-voice:append-daily-note` | Appends the latest transcript under your Daily Note heading |
-| **Open voice settings** | `liber-voice:open-settings` | Opens the Liber Voice settings tab |
+| **Toggle voice dictation** | `liber-stt:toggle-dictation` | Starts or stops live microphone dictation |
+| **Open voice sidebar** | `liber-stt:open-view` | Opens or focuses the Liber Voice sidebar |
+| **Transcribe vault audio file** | `liber-stt:transcribe-file` | Opens the fuzzy audio file picker and transcribes locally |
+| **Insert last transcript at cursor** | `liber-stt:insert-last` | Inserts the current/latest transcript into the active note |
+| **Append last transcript to daily note** | `liber-stt:append-daily-note` | Appends the latest transcript under your Daily Note heading |
+| **Open voice settings** | `liber-stt:open-settings` | Opens the Liber Voice settings tab |
 
 On Desktop, clicking (or pressing <kbd>Enter</kbd>/<kbd>Space</kbd> on) the status bar **Voice** / **● Dictating…** item also toggles dictation immediately.
 
@@ -204,13 +207,13 @@ All settings use Obsidian 1.13+'s declarative `getSettingDefinitions()` API so e
 | **Single-model memory mode** | `false` | Frees previous `.tzf` model memory before loading a new model |
 | **Model download mirror** | `github` | `GitHub mirror`, `Hugging Face mirror`, or `Custom mirror URL` |
 | **Custom mirror URL** | `""` | Base HTTPS URL hosting `.tzf.gz` and companion TinyASR files |
-| **Models subfolder** | `models` | Subfolder inside `.obsidian/plugins/liber-voice/` holding unpacked models |
+| **Models subfolder** | `models` | Subfolder inside `.obsidian/plugins/liber-stt/` holding unpacked models |
 
 ---
 
 ## 🌍 Language Packs and Companion Models
 
-`liber-voice` indexes **38 verified quantized INT4 `.tzf` language packs** (~30–38 MB compressed each) covering **75 language/script codes** (including English, Russian, Ukrainian, Spanish, Italian, Portuguese, French, German, Chinese, Japanese, Korean, Hindi, Marathi, Urdu, Arabic + 11 dialects, Indonesian, Malay, Turkish, Azerbaijani, Vietnamese, Polish, Czech, Slovak, Dutch, Nordic languages, Balkan languages, Bengali, Tamil/Telugu/Kannada/Malayalam, Persian, Hebrew, Thai, Uzbek, Kazakh, Khmer, and more), alongside 3 compact helper files:
+`liber-stt` indexes **38 verified quantized INT4 `.tzf` language packs** (~30–38 MB compressed each) covering **75 language/script codes** (including English, Russian, Ukrainian, Spanish, Italian, Portuguese, French, German, Chinese, Japanese, Korean, Hindi, Marathi, Urdu, Arabic + 11 dialects, Indonesian, Malay, Turkish, Azerbaijani, Vietnamese, Polish, Czech, Slovak, Dutch, Nordic languages, Balkan languages, Bengali, Tamil/Telugu/Kannada/Malayalam, Persian, Hebrew, Thai, Uzbek, Kazakh, Khmer, and more), alongside 3 compact helper files:
 
 - `silero_vad.onnx` (~1.9 MB) — Voice Activity Detection
 - `tinypar.tpar` (~0.7 MB) — Automatic paragraph segmentation

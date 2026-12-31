@@ -50,7 +50,7 @@ function verifyBundle() {
 		} else {
 			console.log(`✅ Version sync   : v${manifest.version}`);
 		}
-		if (manifest.id !== "liber-voice") {
+		if (manifest.id !== "liber-stt") {
 			console.error(`❌ Invalid plugin ID in manifest.json: ${manifest.id}`);
 			hasError = true;
 		}
