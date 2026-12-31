@@ -157,8 +157,8 @@ button.liber-voice-word-btn.is-playing {
 
 .liber-voice button.liber-voice-word-btn.is-editable {
 	cursor: text;
-	text-decoration: underline dotted rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.35);
-	text-underline-offset: 3px;
+	border-bottom: 1px dotted rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.45);
+	border-radius: 2px;
 }
 
 .liber-voice input.liber-voice-word-edit-input {

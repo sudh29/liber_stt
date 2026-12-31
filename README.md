@@ -2,7 +2,7 @@
 
 <div align="center">
     <p>
-        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.2-7f6df2?logo=obsidian" alt="Version 1.5.2"></a>
+        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.3-7f6df2?logo=obsidian" alt="Version 1.5.3"></a>
         <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-v1.13.4%2B-purple?logo=obsidian" alt="Obsidian minAppVersion: v1.13.4+"></a>
         <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
         <a href="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml"><img src="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml/badge.svg" alt="Node.js CI"></a>
@@ -31,7 +31,7 @@
 
 ## 📑 Table of Contents
 
-- [✨ What's New in v1.5.2](#-whats-new-in-v152)
+- [✨ What's New in v1.5.3](#-whats-new-in-v153)
 - [📸 Preview](#-preview)
 - [📱 Platform Compatibility Matrix](#-platform-compatibility-matrix)
 - [🚀 Quick Start](#-quick-start)
@@ -47,7 +47,12 @@
 
 ---
 
-## ✨ What's New in v1.5.2
+## ✨ What's New in v1.5.3
+
+- **CSS Compatibility Fix**: Replaced `text-decoration` shorthand on inline editable transcript words with a universally supported dotted bottom border to clear the Obsidian 1.11.4 CSS lint warning.
+- **Unified `liber-voice` Identity**: Kept plugin ID (`liber-voice`), display name (`Liber Voice`), folder paths, and command IDs consistent across the manifest, docs, and bundle checks.
+
+### Previous (v1.5.2)
 
 - **Manifest & README Alignment**: Matched the README title exactly to `manifest.json` (`Liber Voice`), updated remaining `Liber STT` notice text, and synced version metadata to `1.5.2`.
 - **CSS & Release Hygiene**: Removed duplicate `flex-wrap` and `!important` declarations flagged by Obsidian CSS lint, and enabled automatic GitHub Release notes generation in CI.
