@@ -2,6 +2,11 @@
 
 All notable changes to **Liber Voice** (`liber-stt`) are documented in this file.
 
+## [1.5.5] - 2027-01-01
+- **Controller decomposition**: Extracted WAV clip storage and preview lifecycle, transcript reduction/editing, and TinyLID checkpoint coordination into focused services without changing the controller facade.
+- **Test suite organization**: Split view coverage into focused Dictation, Transcribe/Models, and Sidebar suites; retained at least 95% statement coverage and removed React `act(...)` warnings from the lifecycle test.
+- **Contributor experience**: Added contribution guidance and GitHub issue/pull request templates.
+
 ## [1.5.4] - 2026-12-31
 - **Separate `Ctrl+P` dictation targets**: Added `Dictate directly in active note` (`liber-stt:dictate-to-cursor`) and `Dictate in side panel` (`liber-stt:dictate-in-sidebar`) with per-session mode overrides, status bar target labels (`● Dictating → Note` / `● Dictating (Panel)`), mid-session conflict notices, and automatic Models tab fallback when models are missing.
 - **Speech-to-Text (STT) tagline & registry alignment**: Updated the plugin description, README tagline, and banner to highlight on-device speech-to-text (STT) while keeping display name **Liber Voice** and plugin ID **`liber-stt`** aligned with Obsidian Community Plugins.
