@@ -393,6 +393,22 @@ describe("DictationController extended workflows", () => {
 		expect(controller.getSnapshot().fullText).toBe("");
 		controller.cancelActiveDownload();
 
+		await expect(
+			controller.transcribeAudioFile({
+				name: "bad.mp3",
+				extension: "mp3",
+				data: new ArrayBuffer(4),
+			})
+		).rejects.toThrow();
+
+		await expect(controller.importLocalModelFile("bad.txt", new Uint8Array(8))).rejects.toThrow();
+		await controller.deleteModelFile("nonexistent.tzf");
+
+		const missingCb = vi.fn();
+		controller.setMissingModelHandler(missingCb);
+		await controller.toggleDictation();
+		expect(missingCb).toHaveBeenCalled();
+
 		await controller.dispose();
 		vi.restoreAllMocks();
 	});
