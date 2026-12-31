@@ -4,6 +4,7 @@ import { resolveModelForLanguage } from "@/constants";
 import type { DictationSnapshot, ModelDownloadProgress, SttTabState } from "@/types";
 import type { SttSidebarView } from "@/views/SttSidebarView";
 import { AudioFileSuggestModal } from "@/components/modal/AudioFileSuggestModal";
+import { FolderSuggestModal } from "@/components/modal/FolderSuggestModal";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { NavigationBar } from "@/components/shared/NavigationBar";
 import { DictationView } from "@/components/stt/DictationView";
@@ -65,6 +66,54 @@ export function SttRoot({ view }: SttRootProps) {
 			.then(() => setSettingsVersion((v) => v + 1));
 	};
 
+	const handleCycleInsertionMode = () => {
+		const order = ["live-cursor", "commit-only", "manual"] as const;
+		const nextIdx = (order.indexOf(settings.insertionMode) + 1) % order.length;
+		const nextMode = order[nextIdx] ?? "live-cursor";
+		void controller
+			.updateSettings((s) => {
+				s.insertionMode = nextMode;
+			})
+			.then(() => setSettingsVersion((v) => v + 1));
+	};
+
+	const handleToggleSaveAudioClips = () => {
+		void controller
+			.updateSettings((s) => {
+				s.saveAudioClips = !s.saveAudioClips;
+			})
+			.then(() => setSettingsVersion((v) => v + 1));
+	};
+
+	const handleToggleEmbedAudioLink = () => {
+		void controller
+			.updateSettings((s) => {
+				s.embedAudioLink = !s.embedAudioLink;
+			})
+			.then(() => setSettingsVersion((v) => v + 1));
+	};
+
+	const handleSetAudioClipsFolder = (folder: string) => {
+		const clean = folder.trim().replace(/^\/+|\/+$/g, "");
+		void controller
+			.updateSettings((s) => {
+				s.audioClipsFolder = clean;
+			})
+			.then(() => setSettingsVersion((v) => v + 1));
+	};
+
+	const handlePickAudioClipsFolder = () => {
+		const modal = new FolderSuggestModal(view.app, [
+			settings.audioClipsFolder || "Voice Notes",
+			"Recordings",
+		]);
+		void modal.prompt().then((picked) => {
+			if (picked !== null) {
+				handleSetAudioClipsFolder(picked);
+			}
+		});
+	};
+
 	const handlePickVaultFile = () => {
 		const modal = new AudioFileSuggestModal(view.app);
 		void modal.prompt().then((file) => {
@@ -107,9 +156,11 @@ export function SttRoot({ view }: SttRootProps) {
 			});
 	};
 
+	const isListening = snapshot.status === "listening" || snapshot.status === "starting";
+
 	return (
 		<ErrorBoundary>
-			<div className="liber-stt-view-shell">
+			<div className={`liber-stt-view-shell ${isListening ? "is-listening" : ""}`}>
 				<div className="liber-stt-nav-header-bar">
 					<NavigationBar
 						activeTab={activeTab}
@@ -139,6 +190,11 @@ export function SttRoot({ view }: SttRootProps) {
 							onRefreshMicrophones={() => {
 								void controller.refreshInputDevices();
 							}}
+							onCycleInsertionMode={handleCycleInsertionMode}
+							onToggleSaveAudioClips={handleToggleSaveAudioClips}
+							onPickAudioClipsFolder={handlePickAudioClipsFolder}
+							onSetAudioClipsFolder={handleSetAudioClipsFolder}
+							onToggleEmbedAudioLink={handleToggleEmbedAudioLink}
 							onDownloadRequired={() => {
 								void controller.downloadRequiredModelsForLanguage(
 									settings.defaultLanguage,
@@ -155,7 +211,11 @@ export function SttRoot({ view }: SttRootProps) {
 							onCreateNote={() => {
 								void controller.createNoteFromCurrentTranscript();
 							}}
+							onSaveToVault={() => {
+								void controller.saveRecordedAudioToVault();
+							}}
 							onSaveWav={handleSaveWav}
+							onDiscardAudio={() => controller.discardRecordedAudio()}
 							onClear={() => controller.clearTranscript()}
 							onOpenModelsTab={() => setActiveTab("models")}
 						/>

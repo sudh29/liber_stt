@@ -126,6 +126,7 @@ export class DictationController {
 			lastRtf: null,
 			hasRecordedAudio: false,
 			audioPreviewUrl: null,
+			savedAudioVaultPath: null,
 			availableMicrophones: [],
 			errorMessage: null,
 		};
@@ -408,6 +409,7 @@ export class DictationController {
 			targetNotePath,
 			hasRecordedAudio: false,
 			audioPreviewUrl: null,
+			savedAudioVaultPath: null,
 			errorMessage: null,
 		});
 
@@ -564,6 +566,7 @@ export class DictationController {
 				statusDetail: finalText ? t("notice.dictationStopped") : t("dictate.status.idle"),
 				hasRecordedAudio: this.recordedChunks.length > 0,
 				audioPreviewUrl: previewUrl,
+				savedAudioVaultPath: savedClip ? savedClip.path : null,
 			});
 		} catch (error) {
 			const msg = error instanceof Error ? error.message : String(error);
@@ -596,7 +599,9 @@ export class DictationController {
 			tailWords: [],
 			fullText: "",
 			partialText: "",
+			hasRecordedAudio: false,
 			audioPreviewUrl: null,
+			savedAudioVaultPath: null,
 		});
 
 		try {
@@ -731,9 +736,17 @@ export class DictationController {
 	async appendCurrentTranscriptToDailyNote(overrideText?: string): Promise<TFile | null> {
 		const text = (overrideText ?? this.snapshot.fullText).trim();
 		if (!text) return null;
+		let audioFile: TFile | null = null;
+		if (!overrideText && this.snapshot.savedAudioVaultPath && this.plugin.settings.embedAudioLink) {
+			const abs = this.app.vault.getAbstractFileByPath(this.snapshot.savedAudioVaultPath);
+			if (abs instanceof TFile) {
+				audioFile = abs;
+			}
+		}
 		const file = await this.dailyNoteService.appendTranscript(
 			text,
-			this.plugin.settings.dailyNoteHeading || "## 🎙️ Voice notes"
+			this.plugin.settings.dailyNoteHeading || "## 🎙️ Voice notes",
+			{ audioFile }
 		);
 		new Notice(tWithParams("notice.appendedDailyNote", { path: file.path }));
 		return file;
@@ -750,6 +763,33 @@ export class DictationController {
 		return encodePcmToWavBlob(this.recordedChunks, TINYASR_SAMPLE_RATE);
 	}
 
+	async saveRecordedAudioToVault(): Promise<TFile | null> {
+		if (this.recordedChunks.length === 0) return null;
+		if (this.snapshot.savedAudioVaultPath) {
+			const existing = this.app.vault.getAbstractFileByPath(this.snapshot.savedAudioVaultPath);
+			if (existing instanceof TFile) {
+				new Notice(tWithParams("notice.audioSavedToVault", { path: existing.path }));
+				return existing;
+			}
+		}
+		const file = await this.saveRecordedClipToVault();
+		if (file) {
+			this.patchSnapshot({ savedAudioVaultPath: file.path });
+			new Notice(tWithParams("notice.audioSavedToVault", { path: file.path }));
+		}
+		return file;
+	}
+
+	discardRecordedAudio(): void {
+		this.recordedChunks = [];
+		this.revokeAudioPreviewUrl();
+		this.patchSnapshot({
+			hasRecordedAudio: false,
+			audioPreviewUrl: null,
+			savedAudioVaultPath: null,
+		});
+	}
+
 	clearTranscript(): void {
 		this.recordedChunks = [];
 		this.revokeAudioPreviewUrl();
@@ -762,6 +802,7 @@ export class DictationController {
 			durationSec: 0,
 			hasRecordedAudio: false,
 			audioPreviewUrl: null,
+			savedAudioVaultPath: null,
 			errorMessage: null,
 			statusDetail: t("dictate.status.idle"),
 			status: this.sessionActive ? this.snapshot.status : "idle",
@@ -1044,14 +1085,15 @@ export class DictationController {
 
 	private async saveRecordedClipToVault(): Promise<TFile | null> {
 		try {
-			const folder = normalizePath(this.plugin.settings.audioClipsFolder?.trim() || "Voice Notes");
-			if (folder && !this.app.vault.getAbstractFileByPath(folder)) {
-				await this.app.vault.createFolder(folder);
+			const rawFolder = (this.plugin.settings.audioClipsFolder ?? "Voice Notes").trim();
+			const cleanFolder = rawFolder && rawFolder !== "/" ? normalizePath(rawFolder) : "";
+			if (cleanFolder && !this.app.vault.getAbstractFileByPath(cleanFolder)) {
+				await this.app.vault.createFolder(cleanFolder);
 			}
 			const now = new Date();
 			const pad = (n: number) => String(n).padStart(2, "0");
 			const filename = `dictation-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}.wav`;
-			const filePath = normalizePath(folder ? `${folder}/${filename}` : filename);
+			const filePath = normalizePath(cleanFolder ? `${cleanFolder}/${filename}` : filename);
 			const wavBuffer = encodePcmToWavBuffer(this.recordedChunks, TINYASR_SAMPLE_RATE);
 			return await this.app.vault.createBinary(filePath, wavBuffer);
 		} catch (error) {

@@ -11,7 +11,7 @@ import { SttRoot } from "@/components/root/SttRoot";
 describe("E2E: Liber Speech-to-Text Plugin Lifecycle & UI", () => {
 	it("registers commands, ribbon, view, settings tab, and renders React tabs cleanly", async () => {
 		const app = new App();
-		const plugin = new LiberSttPlugin(app as any, { id: "liber-stt", version: "1.0.0" });
+		const plugin = new LiberSttPlugin(app as any, { id: "liber-stt", version: "1.5.0" });
 
 		await plugin.onload();
 

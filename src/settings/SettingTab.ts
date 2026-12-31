@@ -35,7 +35,7 @@ export class SttSettingTab extends PluginSettingTab {
 		}
 
 		await this.plugin.saveSettings();
-		if (key === "defaultLanguage" || key === "saveAudioClips" || key === "modelMirror") {
+		if (key === "defaultLanguage" || key === "modelMirror") {
 			this.update();
 		}
 	}
@@ -175,7 +175,6 @@ export class SttSettingTab extends PluginSettingTab {
 			{
 				name: t("settings.audioClipsFolder.name"),
 				desc: t("settings.audioClipsFolder.desc"),
-				visible: () => this.plugin.settings.saveAudioClips,
 				control: {
 					key: "audioClipsFolder",
 					type: "folder",
@@ -185,7 +184,6 @@ export class SttSettingTab extends PluginSettingTab {
 			{
 				name: t("settings.embedAudioLink.name"),
 				desc: t("settings.embedAudioLink.desc"),
-				visible: () => this.plugin.settings.saveAudioClips,
 				control: {
 					key: "embedAudioLink",
 					type: "toggle",

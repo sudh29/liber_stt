@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { App, TFile } from "obsidian";
+import { App, TFile, TFolder } from "obsidian";
 import { AudioFileSuggestModal } from "./AudioFileSuggestModal";
 import { ConfirmModal } from "./ConfirmModal";
+import { FolderSuggestModal } from "./FolderSuggestModal";
 
 describe("Modals", () => {
 	it("ConfirmModal resolves true on confirm click and false on cancel click", async () => {
@@ -67,6 +68,32 @@ describe("Modals", () => {
 		await expect(pickPromise).resolves.toBe(items[0]);
 
 		const cancelModal = new AudioFileSuggestModal(app as any);
+		const cancelPromise = cancelModal.prompt();
+		cancelModal.close();
+		await expect(cancelPromise).resolves.toBeNull();
+	});
+
+	it("FolderSuggestModal enumerates vault folders with root fallback and resolves choice or null", async () => {
+		const app = new App();
+		(app.vault as unknown as { getAllLoadedFiles: () => TFolder[] }).getAllLoadedFiles = () => [
+			new TFolder("Daily"),
+			new TFolder("Projects/Audio"),
+		];
+
+		const modal = new FolderSuggestModal(app as any, ["Voice Notes"]);
+		const items = modal.getItems();
+		expect(items).toContain("");
+		expect(items).toContain("Daily");
+		expect(items).toContain("Projects/Audio");
+		expect(items).toContain("Voice Notes");
+		expect(modal.getItemText("")).toBe("Vault root (/)");
+		expect(modal.getItemText("Daily")).toBe("Daily/");
+
+		const pickPromise = modal.prompt();
+		modal.onChooseItem("Projects/Audio");
+		await expect(pickPromise).resolves.toBe("Projects/Audio");
+
+		const cancelModal = new FolderSuggestModal(app as any);
 		const cancelPromise = cancelModal.prompt();
 		cancelModal.close();
 		await expect(cancelPromise).resolves.toBeNull();

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react";
+import { fireEvent } from "@testing-library/react";
 import { createRoot, Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, Plugin, WorkspaceLeaf } from "obsidian";
@@ -11,6 +12,7 @@ import {
 } from "@/types";
 import { TINYASR_LID_FILE, TINYASR_PARA_FILE, TINYASR_VAD_FILE } from "@/constants";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
+import { AudioPlayerBar } from "@/components/shared/AudioPlayerBar";
 import { IconButton } from "@/components/shared/IconButton";
 import { NavigationBar } from "@/components/shared/NavigationBar";
 import { SttSidebarView, VIEW_TYPE_STT } from "@/views/SttSidebarView";
@@ -74,6 +76,7 @@ function makeSnapshot(overrides: Partial<DictationSnapshot> = {}): DictationSnap
 		lastRtf: 0.2,
 		hasRecordedAudio: true,
 		audioPreviewUrl: "blob:mock-audio-preview",
+		savedAudioVaultPath: null,
 		availableMicrophones: [
 			{ deviceId: "mic-1", label: "Studio Mic" },
 			{ deviceId: "mic-2", label: "Headset Mic" },
@@ -280,13 +283,13 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			);
 
 		const micToggle =
-			(container.querySelector(".liber-stt-mic-btn") as HTMLButtonElement | null) ??
+			(container.querySelector(".liber-stt-mic-fab") as HTMLButtonElement | null) ??
 			findBtn(/start dictation|stop/i);
 		micToggle?.click();
 		findBtn(/insert/i)?.click();
 		findBtn(/daily/i)?.click();
 		findBtn(/create note|new note/i)?.click();
-		findBtn(/save|wav|clip/i)?.click();
+		findBtn(/download wav/i)?.click();
 		findBtn(/clear/i)?.click();
 		await act(async () => {
 			findBtn(/copy/i)?.click();
@@ -314,6 +317,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 						openWords: [{ text: "streaming", start: 0, end: 0.4 }],
 						tailWords: [],
 						audioPreviewUrl: null,
+						savedAudioVaultPath: null,
 						hasRecordedAudio: false,
 						detectedLanguage: null,
 						meter: { peak: 0.8, rms: 0.6, dbFs: -4 },
@@ -329,6 +333,119 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			);
 		});
 		expect(container.textContent).toContain("streaming");
+	});
+
+	it("exercises AudioPlayerBar playback, range scrubbing, speed cycling, and vault storage controls", async () => {
+		const onCycleInsertionMode = vi.fn();
+		const onToggleSaveAudioClips = vi.fn();
+		const onPickAudioClipsFolder = vi.fn();
+		const onSetAudioClipsFolder = vi.fn();
+		const onToggleEmbedAudioLink = vi.fn();
+		const onSaveToVault = vi.fn();
+		const onDiscardAudio = vi.fn();
+		const onSaveWav = vi.fn();
+
+		root = createRoot(container);
+		await act(async () => {
+			root!.render(
+				<DictationView
+					snapshot={makeSnapshot({ durationSec: 12 })}
+					settings={{ ...DEFAULT_SETTINGS, saveAudioClips: true, audioClipsFolder: "Clips" }}
+					installedModels={new Set([TINYASR_VAD_FILE, "en-ru-uk.tzf"])}
+					downloadProgress={null}
+					capabilities={makeCapabilities()}
+					hasRequiredModels={true}
+					targetModelFile="en-ru-uk.tzf"
+					onToggleDictation={vi.fn()}
+					onSelectLanguage={vi.fn()}
+					onSelectMicrophone={vi.fn()}
+					onRefreshMicrophones={vi.fn()}
+					onCycleInsertionMode={onCycleInsertionMode}
+					onToggleSaveAudioClips={onToggleSaveAudioClips}
+					onPickAudioClipsFolder={onPickAudioClipsFolder}
+					onSetAudioClipsFolder={onSetAudioClipsFolder}
+					onToggleEmbedAudioLink={onToggleEmbedAudioLink}
+					onDownloadRequired={vi.fn()}
+					onCancelDownload={vi.fn()}
+					onInsertAtCursor={vi.fn()}
+					onAppendDailyNote={vi.fn()}
+					onCreateNote={vi.fn()}
+					onSaveToVault={onSaveToVault}
+					onSaveWav={onSaveWav}
+					onDiscardAudio={onDiscardAudio}
+					onClear={vi.fn()}
+					onOpenModelsTab={vi.fn()}
+				/>
+			);
+		});
+
+		const findBtn = (pattern: RegExp) =>
+			Array.from(container.querySelectorAll("button")).find((b) =>
+				pattern.test(`${b.textContent ?? ""} ${b.getAttribute("aria-label") ?? ""}`)
+			);
+
+		findBtn(/mode:/i)?.click();
+		findBtn(/audio:/i)?.click();
+		findBtn(/folder:/i)?.click();
+		expect(onCycleInsertionMode).toHaveBeenCalledTimes(1);
+		expect(onToggleSaveAudioClips).toHaveBeenCalledTimes(1);
+		expect(onPickAudioClipsFolder).toHaveBeenCalledTimes(1);
+
+		await act(async () => {
+			findBtn(/edit audio folder path/i)?.click();
+		});
+		const folderInput = container.querySelector('input[aria-label="Recordings vault folder path"]') as HTMLInputElement;
+		expect(folderInput).toBeTruthy();
+		await act(async () => {
+			fireEvent.change(folderInput, { target: { value: "Audio/Custom" } });
+		});
+		findBtn(/embed link/i)?.click();
+		const setBtn = Array.from(
+			container.querySelectorAll(".liber-stt-folder-edit-row button")
+		).find((b) => b.textContent?.trim() === "Set") as HTMLButtonElement | undefined;
+		await act(async () => {
+			setBtn?.click();
+		});
+		expect(onToggleEmbedAudioLink).toHaveBeenCalledTimes(1);
+		expect(onSetAudioClipsFolder).toHaveBeenCalledWith("Audio/Custom");
+
+		const audioEl = container.querySelector("audio") as HTMLAudioElement;
+		const playBtn = container.querySelector(".liber-stt-player-play-btn") as HTMLButtonElement;
+		const speedBtn = container.querySelector(".liber-stt-player-speed-btn") as HTMLButtonElement;
+		const rangeInput = container.querySelector('input[type="range"]') as HTMLInputElement;
+
+		await act(async () => {
+			playBtn.click();
+		});
+		expect(audioEl.play).toHaveBeenCalled();
+
+		await act(async () => {
+			speedBtn.click();
+		});
+		expect(speedBtn.textContent).toBe("1.25x");
+		expect(audioEl.playbackRate).toBe(1.25);
+
+		await act(async () => {
+			fireEvent.change(rangeInput, { target: { value: "5.5" } });
+		});
+		expect(audioEl.currentTime).toBeCloseTo(5.5, 1);
+
+		findBtn(/save to vault/i)?.click();
+		findBtn(/discard audio/i)?.click();
+		expect(onSaveToVault).toHaveBeenCalledTimes(1);
+		expect(onDiscardAudio).toHaveBeenCalledTimes(1);
+
+		// Render saved vault chip directly inside AudioPlayerBar
+		await act(async () => {
+			root!.render(
+				<AudioPlayerBar
+					src="blob:saved"
+					durationHintSec={8}
+					savedVaultPath="Clips/clip-1.wav"
+				/>
+			);
+		});
+		expect(container.textContent).toContain("Saved: clip-1.wav");
 	});
 
 	it("handles TranscribeView drop, file picker, timestamp seek, and history actions", async () => {
@@ -491,6 +608,30 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 					{...callbacks}
 				/>
 			);
+		});
+
+		const filterInstalled = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+			/^installed/i.test(b.textContent ?? "")
+		) as HTMLButtonElement | undefined;
+		await act(async () => {
+			filterInstalled?.click();
+		});
+		expect(container.textContent).toContain("en-ru-uk.tzf");
+		expect(container.textContent).not.toContain("fr-de.tzf");
+
+		const filterAvailable = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+			/^not installed/i.test(b.textContent ?? "")
+		) as HTMLButtonElement | undefined;
+		await act(async () => {
+			filterAvailable?.click();
+		});
+		expect(container.textContent).toContain("fr-de.tzf");
+
+		const filterAll = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+			/^all/i.test(b.textContent ?? "")
+		) as HTMLButtonElement | undefined;
+		await act(async () => {
+			filterAll?.click();
 		});
 
 		const verifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
@@ -687,7 +828,8 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			appendCurrentTranscriptToDailyNote: vi.fn().mockResolvedValue(undefined),
 			createNoteFromCurrentTranscript: vi.fn().mockResolvedValue(undefined),
 			exportRecordedWavBlob: vi.fn().mockReturnValue(new Blob(["RIFF"], { type: "audio/wav" })),
-			saveRecordedClipToVault: vi.fn().mockResolvedValue(undefined),
+			saveRecordedAudioToVault: vi.fn().mockResolvedValue(undefined),
+			discardRecordedAudio: vi.fn(),
 			clearTranscript: vi.fn(),
 			transcribeAudioFile: vi.fn().mockResolvedValue(undefined),
 			clearHistory: vi.fn(),
@@ -724,7 +866,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		expect(mountEl).toBeTruthy();
 
 		// Exercise Dictate tab handlers wired in SttRoot
-		const micBtn = viewContent.querySelector(".liber-stt-mic-btn") as HTMLButtonElement | null;
+		const micBtn = viewContent.querySelector(".liber-stt-mic-fab") as HTMLButtonElement | null;
 		micBtn?.click();
 		for (const sel of Array.from(viewContent.querySelectorAll("select"))) {
 			const opts = Array.from(sel.options).map((o) => o.value);
@@ -741,9 +883,19 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			}
 		}
 		(viewContent.querySelector(".liber-stt-mic-select-wrap button") as HTMLButtonElement | null)?.click();
-		for (const pat of [/insert/i, /daily/i, /create note|new note/i, /save|wav/i, /clear/i]) {
+		for (const pat of [
+			/mode:/i,
+			/audio:/i,
+			/insert/i,
+			/daily/i,
+			/create note|new note/i,
+			/save to vault/i,
+			/download wav/i,
+			/discard audio/i,
+			/clear/i,
+		]) {
 			Array.from(viewContent.querySelectorAll("button"))
-				.find((b) => pat.test(b.textContent ?? ""))
+				.find((b) => pat.test(`${b.textContent ?? ""} ${b.getAttribute("aria-label") ?? ""}`))
 				?.click();
 		}
 
