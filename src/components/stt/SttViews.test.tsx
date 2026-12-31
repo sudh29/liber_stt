@@ -11,6 +11,8 @@ import {
 	type PlatformCapabilitiesReport,
 } from "@/types";
 import { TINYASR_LID_FILE, TINYASR_PARA_FILE, TINYASR_VAD_FILE } from "@/constants";
+import { AudioFileSuggestModal } from "@/components/modal/AudioFileSuggestModal";
+import { FolderSuggestModal } from "@/components/modal/FolderSuggestModal";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { AudioPlayerBar } from "@/components/shared/AudioPlayerBar";
 import { IconButton } from "@/components/shared/IconButton";
@@ -19,6 +21,7 @@ import { SttSidebarView, VIEW_TYPE_STT } from "@/views/SttSidebarView";
 import { t } from "@/utils/i18n/i18n";
 import { DictationView } from "./DictationView";
 import { ModelsView } from "./ModelsView";
+import { TimestampedTranscript } from "./TimestampedTranscript";
 import { TranscribeView } from "./TranscribeView";
 
 class TestPlugin extends Plugin {
@@ -112,7 +115,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 	beforeEach(() => {
 		container = document.createElement("div");
-		container.className = "liber-stt";
+		container.className = "liber-voice";
 		document.body.appendChild(container);
 		if (typeof HTMLMediaElement !== "undefined") {
 			HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
@@ -267,7 +270,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 		const audioEl = container.querySelector("audio") as HTMLAudioElement;
 		expect(audioEl).toBeTruthy();
-		const wordBtns = Array.from(container.querySelectorAll("button.liber-stt-word-btn"));
+		const wordBtns = Array.from(container.querySelectorAll("button.liber-voice-word-btn"));
 		expect(wordBtns.length).toBe(2);
 		await act(async () => {
 			(wordBtns[1] as HTMLButtonElement).click();
@@ -278,12 +281,12 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		const findBtn = (pattern: RegExp) =>
 			Array.from(container.querySelectorAll("button")).find(
 				(b) =>
-					!b.classList.contains("liber-stt-word-btn") &&
+					!b.classList.contains("liber-voice-word-btn") &&
 					pattern.test(`${b.textContent ?? ""} ${b.getAttribute("aria-label") ?? ""}`)
 			);
 
 		const micToggle =
-			(container.querySelector(".liber-stt-mic-fab") as HTMLButtonElement | null) ??
+			(container.querySelector(".liber-voice-mic-fab") as HTMLButtonElement | null) ??
 			findBtn(/start dictation|stop/i);
 		micToggle?.click();
 		findBtn(/insert/i)?.click();
@@ -295,7 +298,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			findBtn(/copy/i)?.click();
 		});
 
-		const refreshBtn = container.querySelector(".liber-stt-mic-select-wrap button") as HTMLButtonElement | null;
+		const refreshBtn = container.querySelector(".liber-voice-mic-select-wrap button") as HTMLButtonElement | null;
 		refreshBtn?.click();
 
 		expect(callbacks.onToggleDictation).toHaveBeenCalledTimes(1);
@@ -333,6 +336,95 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			);
 		});
 		expect(container.textContent).toContain("streaming");
+
+		// Test inline single-word editing while dictating (no audioPreviewUrl) and header Edit textarea
+		const onEditWord = vi.fn();
+		const onUpdateTranscriptText = vi.fn();
+		await act(async () => {
+			root!.render(
+				<DictationView
+					snapshot={makeSnapshot({
+						status: "listening",
+						fullText: "Meet bare",
+						partialText: "today",
+						committedWords: [
+							{ text: "Meet", start: 0.1, end: 0.4 },
+							{ text: "bare", start: 0.5, end: 0.8 },
+						],
+						openWords: [{ text: "today", start: 0.9, end: 1.2 }],
+						tailWords: [],
+						audioPreviewUrl: null,
+						savedAudioVaultPath: null,
+						hasRecordedAudio: false,
+					})}
+					settings={DEFAULT_SETTINGS}
+					installedModels={installedModels}
+					downloadProgress={null}
+					capabilities={makeCapabilities()}
+					hasRequiredModels={true}
+					targetModelFile="en-ru-uk.tzf"
+					{...callbacks}
+					onEditWord={onEditWord}
+					onUpdateTranscriptText={onUpdateTranscriptText}
+				/>
+			);
+		});
+
+		const editableWords = Array.from(container.querySelectorAll("button.liber-voice-word-btn.is-editable"));
+		expect(editableWords.length).toBe(2);
+		await act(async () => {
+			(editableWords[1] as HTMLButtonElement).click();
+		});
+		const wordInput = container.querySelector('input[aria-label="Edit word bare"]') as HTMLInputElement;
+		expect(wordInput).toBeTruthy();
+		await act(async () => {
+			fireEvent.change(wordInput, { target: { value: "Bear" } });
+			fireEvent.keyDown(wordInput, { key: "Enter" });
+		});
+		expect(onEditWord).toHaveBeenCalledWith(1, "Bear", 0.5);
+
+		// Verify Escape cancels inline word edit, and blur commits inline word edit cleanly
+		await act(async () => {
+			(container.querySelectorAll("button.liber-voice-word-btn.is-editable")[0] as HTMLButtonElement).click();
+		});
+		const cancelInput = container.querySelector('input[aria-label="Edit word Meet"]') as HTMLInputElement;
+		expect(cancelInput).toBeTruthy();
+		await act(async () => {
+			fireEvent.keyDown(cancelInput, { key: "Escape" });
+		});
+		expect(container.querySelector('input[aria-label="Edit word Meet"]')).toBeNull();
+
+		await act(async () => {
+			(container.querySelectorAll("button.liber-voice-word-btn.is-editable")[0] as HTMLButtonElement).click();
+		});
+		const blurInput = container.querySelector('input[aria-label="Edit word Meet"]') as HTMLInputElement;
+		await act(async () => {
+			fireEvent.change(blurInput, { target: { value: "See" } });
+			fireEvent.blur(blurInput);
+		});
+		expect(onEditWord).toHaveBeenCalledWith(0, "See", 0.1);
+
+		const editTranscriptBtn = container.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement;
+		await act(async () => {
+			editTranscriptBtn.click();
+		});
+		const editorTextarea = container.querySelector('textarea[aria-label="Edit transcript text"]') as HTMLTextAreaElement;
+		expect(editorTextarea).toBeTruthy();
+		await act(async () => {
+			fireEvent.change(editorTextarea, { target: { value: "Meet Bear downtown" } });
+			(container.querySelector('button[aria-label="Save transcript edits"]') as HTMLButtonElement).click();
+		});
+		expect(onUpdateTranscriptText).toHaveBeenCalledWith("Meet Bear downtown", 2);
+
+		// Verify Escape cancels transcript editor cleanly
+		await act(async () => {
+			(container.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement).click();
+		});
+		const editorCancelTa = container.querySelector('textarea[aria-label="Edit transcript text"]') as HTMLTextAreaElement;
+		await act(async () => {
+			fireEvent.keyDown(editorCancelTa, { key: "Escape" });
+		});
+		expect(container.querySelector('textarea[aria-label="Edit transcript text"]')).toBeNull();
 	});
 
 	it("exercises AudioPlayerBar playback, range scrubbing, speed cycling, and vault storage controls", async () => {
@@ -401,7 +493,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		});
 		findBtn(/embed link/i)?.click();
 		const setBtn = Array.from(
-			container.querySelectorAll(".liber-stt-folder-edit-row button")
+			container.querySelectorAll(".liber-voice-folder-edit-row button")
 		).find((b) => b.textContent?.trim() === "Set") as HTMLButtonElement | undefined;
 		await act(async () => {
 			setBtn?.click();
@@ -410,8 +502,8 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		expect(onSetAudioClipsFolder).toHaveBeenCalledWith("Audio/Custom");
 
 		const audioEl = container.querySelector("audio") as HTMLAudioElement;
-		const playBtn = container.querySelector(".liber-stt-player-play-btn") as HTMLButtonElement;
-		const speedBtn = container.querySelector(".liber-stt-player-speed-btn") as HTMLButtonElement;
+		const playBtn = container.querySelector(".liber-voice-player-play-btn") as HTMLButtonElement;
+		const speedBtn = container.querySelector(".liber-voice-player-speed-btn") as HTMLButtonElement;
 		const rangeInput = container.querySelector('input[type="range"]') as HTMLInputElement;
 
 		await act(async () => {
@@ -494,7 +586,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 		const audioEl = container.querySelector("audio") as HTMLAudioElement;
 		expect(audioEl).toBeTruthy();
-		const wordBtns = Array.from(container.querySelectorAll("button.liber-stt-word-btn"));
+		const wordBtns = Array.from(container.querySelectorAll("button.liber-voice-word-btn"));
 		await act(async () => {
 			(wordBtns[1] as HTMLButtonElement).click();
 		});
@@ -506,7 +598,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		pickBtn?.click();
 		expect(callbacks.onPickVaultAudioFile).toHaveBeenCalledTimes(1);
 
-		const dropZone = container.querySelector(".liber-stt-dropzone") as HTMLElement;
+		const dropZone = container.querySelector(".liber-voice-dropzone") as HTMLElement;
 		await act(async () => {
 			dropZone.dispatchEvent(new Event("dragover", { bubbles: true, cancelable: true }));
 			dropZone.dispatchEvent(new Event("dragleave", { bubbles: true, cancelable: true }));
@@ -564,6 +656,55 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		});
 		expect(callbacks.onTranscribeExternalFile).toHaveBeenCalledTimes(2);
 
+		const onTranscribeEditWord = vi.fn();
+		const onTranscribeUpdateText = vi.fn();
+		await act(async () => {
+			root!.render(
+				<TranscribeView
+					snapshot={makeSnapshot({
+						status: "idle",
+						fullText: "Alpha beta",
+						committedWords: [
+							{ text: "Alpha", start: 0.1, end: 0.4 },
+							{ text: "beta", start: 0.9, end: 1.4 },
+						],
+						audioPreviewUrl: "blob:transcribe-preview",
+						durationSec: 5,
+						activeLanguage: "en",
+						lastRtf: 0.2,
+					})}
+					history={history}
+					{...callbacks}
+					onEditWord={onTranscribeEditWord}
+					onUpdateTranscriptText={onTranscribeUpdateText}
+				/>
+			);
+		});
+
+		// Double-clicking a word with audioPreviewUrl opens inline word editor cleanly
+		const txWordBtn = container.querySelector("button.liber-voice-word-btn") as HTMLButtonElement;
+		await act(async () => {
+			fireEvent.doubleClick(txWordBtn);
+		});
+		const txWordInput = container.querySelector('input[aria-label="Edit word Alpha"]') as HTMLInputElement;
+		expect(txWordInput).toBeTruthy();
+		await act(async () => {
+			fireEvent.change(txWordInput, { target: { value: "Omega" } });
+			fireEvent.keyDown(txWordInput, { key: "Enter" });
+		});
+		expect(onTranscribeEditWord).toHaveBeenCalledWith(0, "Omega", 0.1);
+
+		await act(async () => {
+			(container.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement).click();
+		});
+		const txEditor = container.querySelector('textarea[aria-label="Edit transcript text"]') as HTMLTextAreaElement;
+		expect(txEditor).toBeTruthy();
+		await act(async () => {
+			fireEvent.change(txEditor, { target: { value: "Alpha gamma" } });
+			fireEvent.keyDown(txEditor, { key: "Enter", ctrlKey: true });
+		});
+		expect(onTranscribeUpdateText).toHaveBeenCalledWith("Alpha gamma");
+
 		await act(async () => {
 			root!.render(
 				<TranscribeView
@@ -610,7 +751,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			);
 		});
 
-		const filterInstalled = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+		const filterInstalled = Array.from(container.querySelectorAll(".liber-voice-filter-chips button")).find((b) =>
 			/^installed/i.test(b.textContent ?? "")
 		) as HTMLButtonElement | undefined;
 		await act(async () => {
@@ -619,7 +760,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		expect(container.textContent).toContain("en-ru-uk.tzf");
 		expect(container.textContent).not.toContain("fr-de.tzf");
 
-		const filterAvailable = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+		const filterAvailable = Array.from(container.querySelectorAll(".liber-voice-filter-chips button")).find((b) =>
 			/^not installed/i.test(b.textContent ?? "")
 		) as HTMLButtonElement | undefined;
 		await act(async () => {
@@ -627,7 +768,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		});
 		expect(container.textContent).toContain("fr-de.tzf");
 
-		const filterAll = Array.from(container.querySelectorAll(".liber-stt-filter-chips button")).find((b) =>
+		const filterAll = Array.from(container.querySelectorAll(".liber-voice-filter-chips button")).find((b) =>
 			/^all/i.test(b.textContent ?? "")
 		) as HTMLButtonElement | undefined;
 		await act(async () => {
@@ -764,7 +905,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 
 		expect(container.textContent).toContain("Boom!");
 		shouldThrow = false;
-		const okBtn = container.querySelector(".liber-stt-error-boundary button") as HTMLButtonElement;
+		const okBtn = container.querySelector(".liber-voice-error-boundary button") as HTMLButtonElement;
 		await act(async () => {
 			okBtn.click();
 		});
@@ -774,7 +915,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		extraBtn?.click();
 		expect(onIconClick).toHaveBeenCalledTimes(1);
 
-		const navBtns = Array.from(container.querySelectorAll("button.liber-stt-nav-button")) as HTMLButtonElement[];
+		const navBtns = Array.from(container.querySelectorAll("button.liber-voice-nav-button")) as HTMLButtonElement[];
 		navBtns[0]?.click();
 		navBtns[1]?.click();
 		navBtns[2]?.click();
@@ -789,17 +930,28 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 	it("opens and closes SttSidebarView cleanly with ViewSetupService", async () => {
 		const app = new App();
 		const snapshot = makeSnapshot();
-		const plugin = new TestPlugin(app as any, { id: "liber-stt" });
+		const plugin = new TestPlugin(app as any, { id: "liber-voice" });
 		URL.createObjectURL = vi.fn(() => "blob:wav-url");
 		URL.revokeObjectURL = vi.fn();
+		let capturedMissingHandler: ((f: string) => void) | null = null;
+		let capturedDlListener: ((p: unknown) => void) | null = null;
 		plugin.controller = {
+			editorService: {
+				insertAtCurrentCursor: vi.fn(),
+				createNoteFromTranscript: vi.fn().mockResolvedValue(undefined),
+			},
 			historyService: {
 				clearHistory: vi.fn().mockResolvedValue(undefined),
 			},
 			getSnapshot: () => snapshot,
 			subscribe: () => () => {},
-			subscribeDownloads: () => () => {},
-			setMissingModelHandler: vi.fn(),
+			subscribeDownloads: (fn: (p: unknown) => void) => {
+				capturedDlListener = fn;
+				return () => {};
+			},
+			setMissingModelHandler: (fn: (f: string) => void) => {
+				capturedMissingHandler = fn;
+			},
 			refreshLocalState: vi.fn().mockResolvedValue(undefined),
 			getCapabilities: () => makeCapabilities(),
 			getInstalledModelNames: () => new Set<string>(["silero_vad.onnx", "en-ru-uk.tzf"]),
@@ -821,12 +973,16 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			selectLanguage: vi.fn(),
 			selectMicrophone: vi.fn(),
 			refreshInputDevices: vi.fn().mockResolvedValue(undefined),
-			updateSettings: vi.fn().mockResolvedValue(undefined),
+			updateSettings: vi.fn(async (fn: (s: typeof DEFAULT_SETTINGS) => void) => {
+				fn(plugin.settings);
+			}),
 			downloadRequiredModelsForLanguage: vi.fn().mockResolvedValue(undefined),
 			cancelActiveDownload: vi.fn(),
 			insertCurrentTranscriptAtCursor: vi.fn().mockResolvedValue(undefined),
 			appendCurrentTranscriptToDailyNote: vi.fn().mockResolvedValue(undefined),
 			createNoteFromCurrentTranscript: vi.fn().mockResolvedValue(undefined),
+			updateCommittedWord: vi.fn().mockReturnValue(true),
+			replaceTranscriptText: vi.fn(),
 			exportRecordedWavBlob: vi.fn().mockReturnValue(new Blob(["RIFF"], { type: "audio/wav" })),
 			saveRecordedAudioToVault: vi.fn().mockResolvedValue(undefined),
 			discardRecordedAudio: vi.fn(),
@@ -862,11 +1018,18 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		await act(async () => {
 			await view.onOpen();
 		});
-		const mountEl = viewContent.querySelector(".liber-stt-react-root");
+		const mountEl = viewContent.querySelector(".liber-voice-react-root");
 		expect(mountEl).toBeTruthy();
 
+		// Spy FolderSuggestModal & AudioFileSuggestModal prompts for SttRoot handlers
+		vi.spyOn(FolderSuggestModal.prototype, "prompt").mockResolvedValueOnce("Picked Folder");
+		const { TFile: MockTFile } = await import("obsidian");
+		vi.spyOn(AudioFileSuggestModal.prototype, "prompt").mockResolvedValueOnce(
+			new MockTFile("Audio/test.wav") as any
+		);
+
 		// Exercise Dictate tab handlers wired in SttRoot
-		const micBtn = viewContent.querySelector(".liber-stt-mic-fab") as HTMLButtonElement | null;
+		const micBtn = viewContent.querySelector(".liber-voice-mic-fab") as HTMLButtonElement | null;
 		micBtn?.click();
 		for (const sel of Array.from(viewContent.querySelectorAll("select"))) {
 			const opts = Array.from(sel.options).map((o) => o.value);
@@ -882,10 +1045,11 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 				});
 			}
 		}
-		(viewContent.querySelector(".liber-stt-mic-select-wrap button") as HTMLButtonElement | null)?.click();
+		(viewContent.querySelector(".liber-voice-mic-select-wrap button") as HTMLButtonElement | null)?.click();
 		for (const pat of [
 			/mode:/i,
 			/audio:/i,
+			/folder:/i,
 			/insert/i,
 			/daily/i,
 			/create note|new note/i,
@@ -899,17 +1063,104 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 				?.click();
 		}
 
+		// Inline folder edit (valid + invalid traversal) & Embed link toggle in SttRoot
+		await act(async () => {
+			Array.from(viewContent.querySelectorAll("button"))
+				.find((b) => /edit audio folder path/i.test(b.getAttribute("aria-label") ?? ""))
+				?.click();
+		});
+		const rootFolderInput = viewContent.querySelector('input[aria-label="Recordings vault folder path"]') as HTMLInputElement | null;
+		if (rootFolderInput) {
+			await act(async () => {
+				fireEvent.change(rootFolderInput, { target: { value: "../invalid" } });
+				fireEvent.keyDown(rootFolderInput, { key: "Enter" });
+			});
+			await act(async () => {
+				Array.from(viewContent.querySelectorAll("button"))
+					.find((b) => /edit audio folder path/i.test(b.getAttribute("aria-label") ?? ""))
+					?.click();
+			});
+			const rootFolderInput2 = viewContent.querySelector('input[aria-label="Recordings vault folder path"]') as HTMLInputElement | null;
+			if (rootFolderInput2) {
+				await act(async () => {
+					fireEvent.change(rootFolderInput2, { target: { value: "Voice Archive" } });
+					fireEvent.click(
+						Array.from(viewContent.querySelectorAll("button")).find((b) => /embed link/i.test(b.textContent ?? ""))!
+					);
+					fireEvent.keyDown(rootFolderInput2, { key: "Enter" });
+				});
+			}
+		}
+
+		// Inline transcript Edit + word double-click edit in SttRoot Dictate tab
+		await act(async () => {
+			(viewContent.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement | null)?.click();
+		});
+		const rootTa = viewContent.querySelector('textarea[aria-label="Edit transcript text"]') as HTMLTextAreaElement | null;
+		if (rootTa) {
+			await act(async () => {
+				fireEvent.change(rootTa, { target: { value: "Hello edited" } });
+				(viewContent.querySelector('button[aria-label="Save transcript edits"]') as HTMLButtonElement | null)?.click();
+			});
+		}
+		expect(plugin.controller.replaceTranscriptText).toHaveBeenCalled();
+
+		const rootWordBtn = viewContent.querySelector("button.liber-voice-word-btn") as HTMLButtonElement | null;
+		if (rootWordBtn) {
+			await act(async () => {
+				fireEvent.doubleClick(rootWordBtn);
+			});
+			const wi = viewContent.querySelector("input.liber-voice-word-edit-input") as HTMLInputElement | null;
+			if (wi) {
+				await act(async () => {
+					fireEvent.change(wi, { target: { value: "Hi" } });
+					fireEvent.keyDown(wi, { key: "Enter" });
+				});
+			}
+			expect(plugin.controller.updateCommittedWord).toHaveBeenCalled();
+		}
+
 		// Exercise Transcribe tab handlers wired in SttRoot
 		const navTranscribe = viewContent.querySelector(`button[aria-label="${t("nav.transcribe")}"]`) as HTMLButtonElement;
 		await act(async () => {
 			navTranscribe?.click();
 		});
+		await act(async () => {
+			Array.from(viewContent.querySelectorAll("button"))
+				.find((b) => /pick vault audio file/i.test(b.textContent ?? ""))
+				?.click();
+		});
+		expect(plugin.controller.transcribeAudioFile).toHaveBeenCalled();
 		for (const pat of [/insert/i, /daily/i, /create note|new note/i, /clear/i]) {
 			Array.from(viewContent.querySelectorAll("button"))
-				.find((b) => pat.test(b.textContent ?? ""))
-				?.click();
+				.filter((b) => pat.test(b.textContent ?? ""))
+				.forEach((b) => b.click());
 		}
-		const dropZone = viewContent.querySelector(".liber-stt-dropzone") as HTMLElement | null;
+		// Edit transcript & word in SttRoot Transcribe tab
+		await act(async () => {
+			(viewContent.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement | null)?.click();
+		});
+		const txRootTa = viewContent.querySelector('textarea[aria-label="Edit transcript text"]') as HTMLTextAreaElement | null;
+		if (txRootTa) {
+			await act(async () => {
+				fireEvent.change(txRootTa, { target: { value: "Transcribed fixed" } });
+				(viewContent.querySelector('button[aria-label="Save transcript edits"]') as HTMLButtonElement | null)?.click();
+			});
+		}
+		const txRootWord = viewContent.querySelector("button.liber-voice-word-btn") as HTMLButtonElement | null;
+		if (txRootWord) {
+			await act(async () => {
+				fireEvent.doubleClick(txRootWord);
+			});
+			const wi = viewContent.querySelector("input.liber-voice-word-edit-input") as HTMLInputElement | null;
+			if (wi) {
+				await act(async () => {
+					fireEvent.change(wi, { target: { value: "Fixed" } });
+					fireEvent.keyDown(wi, { key: "Enter" });
+				});
+			}
+		}
+		const dropZone = viewContent.querySelector(".liber-voice-dropzone") as HTMLElement | null;
 		if (dropZone) {
 			const extFile = new File(["wav"], "root-drop.wav", { type: "audio/wav" });
 			await act(async () => {
@@ -924,7 +1175,7 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		await act(async () => {
 			navModels?.click();
 		});
-		for (const pat of [/verify|integrity/i, /download/i]) {
+		for (const pat of [/verify|integrity/i, /download/i, /delete/i]) {
 			await act(async () => {
 				Array.from(viewContent.querySelectorAll("button"))
 					.find((b) => pat.test(b.textContent ?? ""))
@@ -936,6 +1187,13 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			const modFile = new File(["TZF7data"], "en-ru-uk.tzf");
 			await act(async () => {
 				Object.defineProperty(modelFileInput, "files", { configurable: true, value: [modFile] });
+				modelFileInput.dispatchEvent(new Event("change", { bubbles: true }));
+			});
+			// Trigger import failure Notice catch branch
+			(plugin.controller.importLocalModelFile as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+				new Error("Corrupt header")
+			);
+			await act(async () => {
 				modelFileInput.dispatchEvent(new Event("change", { bubbles: true }));
 			});
 		}
@@ -957,13 +1215,37 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 			await view.onClose();
 		});
 
-		// Exercise missing-model download / cancel path inside SttRoot
+		// Exercise missing-model download, cancel, and browse-models path inside SttRoot
 		const ctrl = plugin.controller as Record<string, unknown>;
 		ctrl.hasRequiredModelsLocally = () => false;
 		ctrl.getInstalledModelNames = () => new Set<string>();
 		(view as unknown as { containerEl: HTMLElement }).containerEl = viewContent;
 		await act(async () => {
 			await view.onOpen();
+		});
+		await act(async () => {
+			capturedMissingHandler?.("en-ru-uk.tzf");
+		});
+		await act(async () => {
+			capturedDlListener?.({ file: "en-ru-uk.tzf", loadedBytes: 100, totalBytes: 1000, phase: "downloading" });
+		});
+		await act(async () => {
+			Array.from(viewContent.querySelectorAll("button"))
+				.find((b) => /cancel/i.test(b.textContent ?? ""))
+				?.click();
+		});
+		expect(plugin.controller.cancelActiveDownload).toHaveBeenCalled();
+		await act(async () => {
+			capturedDlListener?.(null);
+			(viewContent.querySelector(`button[aria-label="${t("nav.dictate")}"]`) as HTMLButtonElement | null)?.click();
+		});
+		await act(async () => {
+			Array.from(viewContent.querySelectorAll("button"))
+				.find((b) => /browse all 75/i.test(b.textContent ?? ""))
+				?.click();
+		});
+		await act(async () => {
+			(viewContent.querySelector(`button[aria-label="${t("nav.dictate")}"]`) as HTMLButtonElement | null)?.click();
 		});
 		const dlRequiredBtn = Array.from(viewContent.querySelectorAll("button")).find((b) =>
 			/download/i.test(b.textContent ?? "")
@@ -984,5 +1266,222 @@ describe("STT React Views, Shared Components & Sidebar", () => {
 		expect(errSpy).toHaveBeenCalled();
 		await view.onClose();
 		errSpy.mockRestore();
+	});
+
+	it("covers AudioPlayerBar events, TimestampedTranscript modes, ModelsView integrity/cancel, and editor cancel paths", async () => {
+		const onTimeUpdate = vi.fn();
+		const onEnded = vi.fn();
+		root = createRoot(container);
+
+		// 1. AudioPlayerBar full media events + pause + rejected play + Infinity duration fallback
+		await act(async () => {
+			root!.render(
+				<AudioPlayerBar
+					src="blob:events"
+					durationHintSec={10}
+					onTimeUpdate={onTimeUpdate}
+					onEnded={onEnded}
+				/>
+			);
+		});
+		const audio = container.querySelector("audio") as HTMLAudioElement;
+		Object.defineProperty(audio, "duration", { configurable: true, value: 18 });
+		Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 4 });
+		Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: true });
+		audio.pause = vi.fn(() => {
+			Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: true });
+		});
+		audio.play = vi.fn().mockRejectedValueOnce(new Error("autoplay blocked")).mockResolvedValue(undefined);
+
+		await act(async () => {
+			fireEvent.loadedMetadata(audio);
+			fireEvent.durationChange(audio);
+			fireEvent.play(audio);
+			fireEvent.timeUpdate(audio);
+		});
+		expect(onTimeUpdate).toHaveBeenCalledWith(4);
+		expect(container.textContent).toContain("0:18");
+
+		const playBtn = container.querySelector(".liber-voice-player-play-btn") as HTMLButtonElement;
+		await act(async () => {
+			Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: false });
+			playBtn.click();
+		});
+		expect(audio.pause).toHaveBeenCalledTimes(1);
+
+		await act(async () => {
+			Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: true });
+			playBtn.click();
+			fireEvent.pause(audio);
+			fireEvent.ended(audio);
+		});
+		expect(onEnded).toHaveBeenCalledTimes(1);
+
+		// 2. TimestampedTranscript CJK join, paragraph breaks, active highlight, read-only & seek-only
+		await act(async () => {
+			root!.render(
+				<TimestampedTranscript
+					committedWords={[
+						{ text: "Hi", start: 0, end: 0.5 },
+						{ text: "\n\n", start: 0.5, end: 0.5 },
+						{ text: "你", start: 0.6, end: 0.8, join: true },
+						{ text: "好", start: 0.8, end: 1.0, join: true },
+					]}
+					partialText=""
+					audioPreviewUrl={null}
+					placeholder="Empty"
+				/>
+			);
+		});
+		expect(container.textContent).toBe("Hi\n\n你好");
+
+		const seekOnly = vi.fn();
+		await act(async () => {
+			root!.render(
+				<TimestampedTranscript
+					committedWords={[{ text: "Now", start: 1.0, end: 1.5 }]}
+					partialText=""
+					audioPreviewUrl="blob:seek"
+					placeholder="Empty"
+					activeTimeSec={1.2}
+					onSeekWord={seekOnly}
+				/>
+			);
+		});
+		expect(container.querySelector(".liber-voice-word-btn.is-playing")).toBeTruthy();
+
+		// 3. ModelsView corrupted integrity report + unpacking progress + cancel download + language display search
+		const onCancelDl = vi.fn();
+		await act(async () => {
+			root!.render(
+				<ModelsView
+					installedModels={new Set(["en-ru-uk.tzf"])}
+					downloadProgress={{ file: "fr-de.tzf", loadedBytes: 500, totalBytes: 1000, phase: "unpacking" }}
+					capabilities={makeCapabilities()}
+					onDownloadModel={vi.fn()}
+					onDeleteModel={vi.fn()}
+					onCancelDownload={onCancelDl}
+					onImportLocalModel={vi.fn()}
+					onVerifyIntegrity={vi.fn().mockResolvedValue({ valid: [], corrupted: ["en-ru-uk.tzf"] })}
+				/>
+			);
+		});
+		expect(container.textContent).toContain("Unpacking");
+		fireEvent.click(Array.from(container.querySelectorAll("button")).find((b) => /cancel/i.test(b.textContent ?? ""))!);
+		expect(onCancelDl).toHaveBeenCalledTimes(1);
+
+		await act(async () => {
+			root!.render(
+				<ModelsView
+					installedModels={new Set(["en-ru-uk.tzf"])}
+					downloadProgress={null}
+					capabilities={makeCapabilities()}
+					onDownloadModel={vi.fn()}
+					onDeleteModel={vi.fn()}
+					onCancelDownload={onCancelDl}
+					onImportLocalModel={vi.fn()}
+					onVerifyIntegrity={vi.fn().mockResolvedValue({ valid: [], corrupted: ["en-ru-uk.tzf"] })}
+				/>
+			);
+		});
+		await act(async () => {
+			fireEvent.click(Array.from(container.querySelectorAll("button")).find((b) => /verify integrity/i.test(b.textContent ?? ""))!);
+		});
+		expect(container.textContent).toContain("Corrupted: en-ru-uk.tzf");
+		const searchEl = container.querySelector('input[type="search"]') as HTMLInputElement;
+		await act(async () => {
+			fireEvent.change(searchEl, { target: { value: "Japanese" } });
+		});
+		expect(container.textContent).toContain("ja.tzf");
+
+		// 4. DictationView missing-LID setup prompt, unpacking download banner, Cancel/Ctrl+Enter edit, folder Escape
+		const onDictateUpdate = vi.fn();
+		await act(async () => {
+			root!.render(
+				<DictationView
+					snapshot={makeSnapshot({
+						status: "downloading",
+						partialText: "trailing",
+						audioPreviewUrl: null,
+						hasRecordedAudio: false,
+					})}
+					settings={{ ...DEFAULT_SETTINGS, defaultLanguage: "auto" }}
+					installedModels={new Set([TINYASR_VAD_FILE, "en-ru-uk.tzf"])}
+					downloadProgress={{ file: TINYASR_LID_FILE, loadedBytes: 100, totalBytes: 200, phase: "unpacking" }}
+					capabilities={makeCapabilities()}
+					hasRequiredModels={false}
+					targetModelFile="en-ru-uk.tzf"
+					onToggleDictation={vi.fn()}
+					onSelectLanguage={vi.fn()}
+					onSelectMicrophone={vi.fn()}
+					onRefreshMicrophones={vi.fn()}
+					onDownloadRequired={vi.fn()}
+					onCancelDownload={onCancelDl}
+					onInsertAtCursor={vi.fn()}
+					onAppendDailyNote={vi.fn()}
+					onCreateNote={vi.fn()}
+					onUpdateTranscriptText={onDictateUpdate}
+					onSaveWav={vi.fn()}
+					onClear={vi.fn()}
+					onOpenModelsTab={vi.fn()}
+				/>
+			);
+		});
+		expect(container.textContent).toContain("Unpacking");
+		await act(async () => {
+			(container.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement).click();
+		});
+		const dTa = container.querySelector('textarea[aria-label="Edit transcript text"]') as HTMLTextAreaElement;
+		expect(container.textContent).toContain("trailing");
+		await act(async () => {
+			fireEvent.change(dTa, { target: { value: "Edited via shortcut" } });
+			fireEvent.keyDown(dTa, { key: "Enter", ctrlKey: true });
+		});
+		expect(onDictateUpdate).toHaveBeenCalledWith("Edited via shortcut", 2);
+
+		await act(async () => {
+			(container.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement).click();
+		});
+		await act(async () => {
+			fireEvent.click(
+				Array.from(container.querySelectorAll(".liber-voice-transcript-header button")).find((b) =>
+					/cancel/i.test(b.textContent ?? "")
+				)!
+			);
+		});
+		expect(container.querySelector('textarea[aria-label="Edit transcript text"]')).toBeNull();
+
+		// 5. TranscribeView error banner + Cancel/Escape editor + empty committedWords fallback
+		await act(async () => {
+			root!.render(
+				<TranscribeView
+					snapshot={makeSnapshot({
+						status: "idle",
+						errorMessage: "Decode failed",
+						committedWords: [],
+						fullText: "Fallback text",
+						audioPreviewUrl: null,
+					})}
+					history={[]}
+					onPickVaultAudioFile={vi.fn()}
+					onTranscribeExternalFile={vi.fn()}
+					onInsertAtCursor={vi.fn()}
+					onAppendDailyNote={vi.fn()}
+					onCreateNote={vi.fn()}
+					onUpdateTranscriptText={vi.fn()}
+					onClearHistory={vi.fn()}
+				/>
+			);
+		});
+		expect(container.textContent).toContain("Decode failed");
+		await act(async () => {
+			(container.querySelector('button[aria-label="Edit transcript"]') as HTMLButtonElement).click();
+		});
+		const txTa = container.querySelector('textarea[aria-label="Edit transcript text"]') as HTMLTextAreaElement;
+		expect(txTa.value).toBe("Fallback text");
+		await act(async () => {
+			fireEvent.keyDown(txTa, { key: "Escape" });
+		});
+		expect(container.querySelector('textarea[aria-label="Edit transcript text"]')).toBeNull();
 	});
 });

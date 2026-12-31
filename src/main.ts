@@ -7,11 +7,11 @@ import { t } from "@/utils/i18n/i18n";
 import { SttSidebarView, VIEW_TYPE_STT } from "@/views/SttSidebarView";
 
 /**
- * Liber Speech-to-Text main plugin class.
+ * Liber Voice main plugin class.
  * Minimal lifecycle orchestrator delegating audio capture, TinyASR WASM inference,
  * and editor integration to DictationController.
  */
-export default class LiberSttPlugin extends Plugin {
+export default class LiberVoicePlugin extends Plugin {
 	declare settings: SttSettings;
 	public controller!: DictationController;
 	private statusBarEl: HTMLElement | null = null;
@@ -86,7 +86,7 @@ export default class LiberSttPlugin extends Plugin {
 
 		if (Platform.isDesktop && typeof this.addStatusBarItem === "function") {
 			this.statusBarEl = this.addStatusBarItem();
-			this.statusBarEl.addClass("liber-stt-status-bar");
+			this.statusBarEl.addClass("liber-voice-status-bar");
 			this.statusBarEl.setAttribute("role", "button");
 			this.statusBarEl.setAttribute("tabindex", "0");
 			this.statusBarEl.setAttribute("aria-label", t("commands.toggleDictation"));
@@ -102,7 +102,7 @@ export default class LiberSttPlugin extends Plugin {
 			this.unsubscribeStatus = this.controller.subscribe((snap) => {
 				if (!this.statusBarEl) return;
 				const listening = snap.status === "listening" || snap.status === "starting";
-				this.statusBarEl.setText(listening ? "● Dictating…" : "STT");
+				this.statusBarEl.setText(listening ? "● Dictating…" : "Voice");
 				this.statusBarEl.toggleClass("is-listening", listening);
 			});
 		}

@@ -8,7 +8,7 @@ export abstract class BaseModal<TResult> extends Modal {
 
 	constructor(app: App, title: string) {
 		super(app);
-		this.modalEl.addClass("liber-stt-modal");
+		this.modalEl.addClass("liber-voice-modal");
 		this.setTitle(title);
 	}
 

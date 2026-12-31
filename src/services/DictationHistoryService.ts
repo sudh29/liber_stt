@@ -52,6 +52,25 @@ export class DictationHistoryService {
 		return updated;
 	}
 
+	async updateLatestEntryText(
+		previousText: string,
+		nextText: string
+	): Promise<DictationHistoryEntry[]> {
+		const prevClean = previousText.trim();
+		const nextClean = nextText.trim();
+		if (!prevClean || !nextClean || prevClean === nextClean) {
+			return await this.loadHistory();
+		}
+		const existing = await this.loadHistory();
+		const head = existing[0];
+		if (!head || head.text !== prevClean) {
+			return existing;
+		}
+		const updated = [{ ...head, text: nextClean }, ...existing.slice(1)];
+		await this.app.vault.adapter.write(this.getHistoryPath(), JSON.stringify(updated, null, 2));
+		return updated;
+	}
+
 	async clearHistory(): Promise<void> {
 		const path = this.getHistoryPath();
 		if (await this.app.vault.adapter.exists(path)) {

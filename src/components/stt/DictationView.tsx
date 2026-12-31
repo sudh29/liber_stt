@@ -7,6 +7,7 @@ import {
 	TINYASR_LID_FILE,
 	TINYASR_VAD_FILE,
 } from "@/constants";
+import { formatTinyAsrWords } from "@/editor";
 import type {
 	DictationSnapshot,
 	ModelDownloadProgress,
@@ -41,6 +42,8 @@ export interface DictationViewProps {
 	onInsertAtCursor: () => void;
 	onAppendDailyNote: () => void;
 	onCreateNote: () => void;
+	onEditWord?: (index: number, nextText: string, expectedStart?: number) => void;
+	onUpdateTranscriptText?: (nextText: string, baseCommittedCount?: number) => void;
 	onSaveToVault?: () => void;
 	onSaveWav: () => void;
 	onDiscardAudio?: () => void;
@@ -77,6 +80,8 @@ export function DictationView({
 	onInsertAtCursor,
 	onAppendDailyNote,
 	onCreateNote,
+	onEditWord,
+	onUpdateTranscriptText,
 	onSaveToVault,
 	onSaveWav,
 	onDiscardAudio,
@@ -92,6 +97,9 @@ export function DictationView({
 	const [activeTimeSec, setActiveTimeSec] = React.useState<number | null>(null);
 	const [editingFolder, setEditingFolder] = React.useState(false);
 	const [folderDraft, setFolderDraft] = React.useState(settings.audioClipsFolder);
+	const [isEditingTranscript, setIsEditingTranscript] = React.useState(false);
+	const [transcriptDraft, setTranscriptDraft] = React.useState("");
+	const [editBaseCount, setEditBaseCount] = React.useState<number | undefined>(undefined);
 
 	const languageOptions = React.useMemo(() => getAllKnownLanguageOptions(), []);
 	const isListening = snapshot.status === "listening" || snapshot.status === "starting";
@@ -120,10 +128,16 @@ export function DictationView({
 
 	React.useEffect(() => {
 		const el = scrollRef.current;
-		if (el && isListening) {
+		if (el && isListening && !isEditingTranscript) {
 			el.scrollTop = el.scrollHeight;
 		}
-	}, [snapshot.fullText, isListening]);
+	}, [snapshot.fullText, isListening, isEditingTranscript]);
+
+	React.useEffect(() => {
+		if (!snapshot.fullText && snapshot.committedWords.length === 0) {
+			setIsEditingTranscript(false);
+		}
+	}, [snapshot.fullText, snapshot.committedWords.length]);
 
 	React.useEffect(() => {
 		if (!snapshot.audioPreviewUrl) {
@@ -173,17 +187,36 @@ export function DictationView({
 		setEditingFolder(false);
 	};
 
+	const canEditTranscript =
+		Boolean(onUpdateTranscriptText) &&
+		(snapshot.committedWords.length > 0 || snapshot.fullText.trim().length > 0);
+
+	const startTranscriptEdit = () => {
+		const baseText =
+			snapshot.committedWords.length > 0
+				? formatTinyAsrWords(snapshot.committedWords)
+				: snapshot.fullText;
+		setEditBaseCount(snapshot.committedWords.length);
+		setTranscriptDraft(baseText);
+		setIsEditingTranscript(true);
+	};
+
+	const commitTranscriptEdit = () => {
+		onUpdateTranscriptText?.(transcriptDraft, editBaseCount);
+		setIsEditingTranscript(false);
+	};
+
 	return (
-		<div className="liber-stt-dictation-page">
-			<div className="liber-stt-top-card">
-				<div className={`liber-stt-top-grid ${showMicPicker ? "" : "is-single"}`}>
-					<div className="liber-stt-field-group">
-						<label htmlFor="liber-stt-lang-select" className="liber-stt-field-label">
+		<div className="liber-voice-dictation-page">
+			<div className="liber-voice-top-card">
+				<div className={`liber-voice-top-grid ${showMicPicker ? "" : "is-single"}`}>
+					<div className="liber-voice-field-group">
+						<label htmlFor="liber-voice-lang-select" className="liber-voice-field-label">
 							Language
 						</label>
 						<select
-							id="liber-stt-lang-select"
-							className="dropdown liber-stt-select"
+							id="liber-voice-lang-select"
+							className="dropdown liber-voice-select"
 							value={settings.defaultLanguage}
 							disabled={isListening || isBusy}
 							onChange={(e) => onSelectLanguage(e.target.value)}
@@ -199,14 +232,14 @@ export function DictationView({
 					</div>
 
 					{showMicPicker ? (
-						<div className="liber-stt-field-group">
-							<label htmlFor="liber-stt-mic-select" className="liber-stt-field-label">
+						<div className="liber-voice-field-group">
+							<label htmlFor="liber-voice-mic-select" className="liber-voice-field-label">
 								Microphone
 							</label>
-							<div className="liber-stt-mic-select-wrap">
+							<div className="liber-voice-mic-select-wrap">
 								<select
-									id="liber-stt-mic-select"
-									className="dropdown liber-stt-select"
+									id="liber-voice-mic-select"
+									className="dropdown liber-voice-select"
 									value={settings.microphoneDeviceId}
 									disabled={isListening || isBusy}
 									onChange={(e) => onSelectMicrophone(e.target.value)}
@@ -221,7 +254,7 @@ export function DictationView({
 								<button
 									ref={refreshBtnRef}
 									type="button"
-									className="liber-stt-icon-mini-btn"
+									className="liber-voice-icon-mini-btn"
 									aria-label="Refresh microphones"
 									title="Refresh microphones"
 									disabled={isListening || isBusy}
@@ -232,11 +265,11 @@ export function DictationView({
 					) : null}
 				</div>
 
-				<div className="liber-stt-storage-strip">
-					<div className="liber-stt-strip-group">
+				<div className="liber-voice-storage-strip">
+					<div className="liber-voice-strip-group">
 						<button
 							type="button"
-							className="liber-stt-pill-btn"
+							className="liber-voice-pill-btn"
 							title="Click to cycle editor insertion mode"
 							disabled={isListening || isBusy}
 							onClick={onCycleInsertionMode}
@@ -245,10 +278,10 @@ export function DictationView({
 						</button>
 					</div>
 
-					<div className="liber-stt-strip-group">
+					<div className="liber-voice-strip-group">
 						<button
 							type="button"
-							className={`liber-stt-pill-btn ${settings.saveAudioClips ? "is-active" : ""}`}
+							className={`liber-voice-pill-btn ${settings.saveAudioClips ? "is-active" : ""}`}
 							aria-pressed={settings.saveAudioClips}
 							title={
 								settings.saveAudioClips
@@ -265,7 +298,7 @@ export function DictationView({
 
 						<button
 							type="button"
-							className="liber-stt-pill-btn"
+							className="liber-voice-pill-btn"
 							title={`Recordings folder: ${folderLabel} (click to choose folder)`}
 							onClick={onPickAudioClipsFolder}
 						>
@@ -274,7 +307,7 @@ export function DictationView({
 
 						<button
 							type="button"
-							className="liber-stt-pill-btn"
+							className="liber-voice-pill-btn"
 							aria-label="Edit audio folder path"
 							aria-expanded={editingFolder}
 							title="Type custom folder or toggle embed link"
@@ -286,7 +319,7 @@ export function DictationView({
 				</div>
 
 				{editingFolder ? (
-					<div className="liber-stt-folder-edit-row">
+					<div className="liber-voice-folder-edit-row">
 						<input
 							type="text"
 							value={folderDraft}
@@ -300,12 +333,12 @@ export function DictationView({
 								}
 							}}
 						/>
-						<button type="button" className="liber-stt-pill-btn is-active" onClick={commitFolderDraft}>
+						<button type="button" className="liber-voice-pill-btn is-active" onClick={commitFolderDraft}>
 							Set
 						</button>
 						<button
 							type="button"
-							className={`liber-stt-pill-btn ${settings.embedAudioLink ? "is-active" : ""}`}
+							className={`liber-voice-pill-btn ${settings.embedAudioLink ? "is-active" : ""}`}
 							aria-pressed={settings.embedAudioLink}
 							onClick={onToggleEmbedAudioLink}
 						>
@@ -316,20 +349,20 @@ export function DictationView({
 			</div>
 
 			{!hasRequiredModels ? (
-				<div className="liber-stt-setup-card" role="region" aria-label="Model setup">
-					<div className="liber-stt-setup-title">Offline model setup needed</div>
-					<p className="liber-stt-setup-desc">
+				<div className="liber-voice-setup-card" role="region" aria-label="Model setup">
+					<div className="liber-voice-setup-title">Offline model setup needed</div>
+					<p className="liber-voice-setup-desc">
 						{modelSpec ? modelSpec.name : targetModelFile} ({modelSpec?.mb ?? 33} MB)
 						{missingVad ? " + Silero VAD (1.9 MB)" : ""}
 						{missingLid ? " + tinylid (3.9 MB)" : ""}
 					</p>
 					{downloadProgress ? (
-						<div className="liber-stt-download-box">
+						<div className="liber-voice-download-box">
 							<progress
 								value={downloadProgress.loadedBytes}
 								max={Math.max(1, downloadProgress.totalBytes)}
 							/>
-							<span className="liber-stt-download-meta">
+							<span className="liber-voice-download-meta">
 								{downloadProgress.phase === "unpacking"
 									? `Unpacking ${downloadProgress.file}…`
 									: `${(downloadProgress.loadedBytes / 1e6).toFixed(1)} / ${(downloadProgress.totalBytes / 1e6).toFixed(1)} MB`}
@@ -339,7 +372,7 @@ export function DictationView({
 							</button>
 						</div>
 					) : (
-						<div className="liber-stt-setup-actions">
+						<div className="liber-voice-setup-actions">
 							<button type="button" className="mod-cta" onClick={onDownloadRequired}>
 								{t("dictate.downloadRequired")}
 							</button>
@@ -351,31 +384,86 @@ export function DictationView({
 				</div>
 			) : null}
 
-			<div className="liber-stt-transcript-card">
-				<div className="liber-stt-transcript-header">
-					<span className="liber-stt-target-pill">
+			<div className="liber-voice-transcript-card">
+				<div className="liber-voice-transcript-header">
+					<span className="liber-voice-target-pill">
 						{snapshot.targetNotePath ? `Note: ${snapshot.targetNotePath}` : "Sidebar preview"}
 					</span>
-					<span className="liber-stt-header-meta">
+					<span className="liber-voice-header-meta">
 						{snapshot.detectedLanguage ? (
-							<span className="liber-stt-lid-chip">
+							<span className="liber-voice-lid-chip">
 								{formatLanguageDisplayName(snapshot.detectedLanguage.lang)}{" "}
 								{Math.round(snapshot.detectedLanguage.p * 100)}%
 							</span>
 						) : null}
-						<span className="liber-stt-timer">{formatDuration(snapshot.durationSec)}</span>
+						{canEditTranscript ? (
+							isEditingTranscript ? (
+								<>
+									<button
+										type="button"
+										className="liber-voice-transcript-edit-btn"
+										onClick={() => setIsEditingTranscript(false)}
+									>
+										{t("common.cancel")}
+									</button>
+									<button
+										type="button"
+										className="liber-voice-transcript-edit-btn is-active"
+										aria-label="Save transcript edits"
+										onClick={commitTranscriptEdit}
+									>
+										Done
+									</button>
+								</>
+							) : (
+								<button
+									type="button"
+									className="liber-voice-transcript-edit-btn"
+									aria-label="Edit transcript"
+									onClick={startTranscriptEdit}
+								>
+									Edit
+								</button>
+							)
+						) : null}
+						<span className="liber-voice-timer">{formatDuration(snapshot.durationSec)}</span>
 					</span>
 				</div>
 
-				<div ref={scrollRef} className="liber-stt-transcript-body">
-					<TimestampedTranscript
-						committedWords={snapshot.committedWords}
-						partialText={snapshot.partialText}
-						audioPreviewUrl={snapshot.audioPreviewUrl}
-						placeholder={t("dictate.placeholder")}
-						onSeekWord={handleSeekWord}
-						activeTimeSec={activeTimeSec}
-					/>
+				<div ref={scrollRef} className="liber-voice-transcript-body">
+					{isEditingTranscript ? (
+						<div className="liber-voice-transcript-editor-wrap">
+							<textarea
+								className="liber-voice-transcript-editor"
+								aria-label="Edit transcript text"
+								value={transcriptDraft}
+								onChange={(e) => setTranscriptDraft(e.target.value)}
+								onKeyDown={(e) => {
+									if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+										e.preventDefault();
+										commitTranscriptEdit();
+									} else if (e.key === "Escape") {
+										e.preventDefault();
+										setIsEditingTranscript(false);
+									}
+								}}
+								autoFocus
+							/>
+							{snapshot.partialText ? (
+								<div className="liber-voice-partial-text">{snapshot.partialText}</div>
+							) : null}
+						</div>
+					) : (
+						<TimestampedTranscript
+							committedWords={snapshot.committedWords}
+							partialText={snapshot.partialText}
+							audioPreviewUrl={snapshot.audioPreviewUrl}
+							placeholder={t("dictate.placeholder")}
+							onSeekWord={handleSeekWord}
+							onEditWord={onEditWord}
+							activeTimeSec={activeTimeSec}
+						/>
+					)}
 				</div>
 			</div>
 
@@ -393,35 +481,35 @@ export function DictationView({
 				/>
 			) : null}
 
-			<div className="liber-stt-status-line" role="status" aria-live="polite">
+			<div className="liber-voice-status-line" role="status" aria-live="polite">
 				{snapshot.errorMessage ? (
-					<span className="liber-stt-status-error">{snapshot.errorMessage}</span>
+					<span className="liber-voice-status-error">{snapshot.errorMessage}</span>
 				) : (
 					<span>{snapshot.statusDetail}</span>
 				)}
 			</div>
 
-			<div className="liber-stt-hero-controls">
+			<div className="liber-voice-hero-controls">
 				<div
 					ref={ringRef}
-					className={`liber-stt-mic-ring ${isListening ? "is-listening" : ""}`}
+					className={`liber-voice-mic-ring ${isListening ? "is-listening" : ""}`}
 				>
 					<button
 						ref={micBtnRef}
 						type="button"
-						className={`liber-stt-mic-fab ${isListening ? "is-active" : ""}`}
+						className={`liber-voice-mic-fab ${isListening ? "is-active" : ""}`}
 						aria-label={isListening ? t("dictate.stop") : t("dictate.start")}
 						aria-pressed={isListening}
 						disabled={isBusy}
 						onClick={onToggleDictation}
 					/>
 				</div>
-				<span className="liber-stt-hero-caption">
+				<span className="liber-voice-hero-caption">
 					{isListening ? "Tap to stop and finalize" : "Tap to speak"}
 				</span>
 			</div>
 
-			<div className="liber-stt-action-bar">
+			<div className="liber-voice-action-bar">
 				<button
 					type="button"
 					className="mod-cta"

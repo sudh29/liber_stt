@@ -112,12 +112,12 @@ export function AudioPlayerBar({
 	const savedName = savedVaultPath ? savedVaultPath.split("/").pop() ?? savedVaultPath : null;
 
 	return (
-		<div className="liber-stt-player-card" role="region" aria-label="Audio recording preview">
+		<div className="liber-voice-player-card" role="region" aria-label="Audio recording preview">
 			<audio
 				ref={resolvedRef}
 				playsInline
 				preload="metadata"
-				className="liber-stt-hidden-audio"
+				className="liber-voice-hidden-audio"
 				src={src}
 				onLoadedMetadata={(e) => {
 					const d = e.currentTarget.duration;
@@ -141,20 +141,20 @@ export function AudioPlayerBar({
 				}}
 			/>
 
-			<div className="liber-stt-player-main">
+			<div className="liber-voice-player-main">
 				<button
 					ref={playIconRef}
 					type="button"
-					className={`liber-stt-player-play-btn ${isPlaying ? "is-playing" : ""}`}
+					className={`liber-voice-player-play-btn ${isPlaying ? "is-playing" : ""}`}
 					aria-label={isPlaying ? "Pause audio preview" : "Play audio preview"}
 					onClick={togglePlay}
 				/>
 
-				<div className="liber-stt-player-scrubber">
+				<div className="liber-voice-player-scrubber">
 					<input
 						ref={rangeRef}
 						type="range"
-						className="liber-stt-range-slider"
+						className="liber-voice-range-slider"
 						min={0}
 						max={Math.max(effectiveDuration, 0.1)}
 						step={0.05}
@@ -165,13 +165,13 @@ export function AudioPlayerBar({
 					/>
 				</div>
 
-				<span className="liber-stt-player-time">
+				<span className="liber-voice-player-time">
 					{formatTime(currentTime)} / {formatTime(effectiveDuration)}
 				</span>
 
 				<button
 					type="button"
-					className="liber-stt-player-speed-btn"
+					className="liber-voice-player-speed-btn"
 					aria-label={`Playback speed ${speed}x`}
 					title="Cycle playback speed"
 					onClick={cycleSpeed}
@@ -181,15 +181,15 @@ export function AudioPlayerBar({
 			</div>
 
 			{hasClipActions ? (
-				<div className="liber-stt-player-footer">
+				<div className="liber-voice-player-footer">
 					{savedVaultPath ? (
-						<span className="liber-stt-saved-chip" title={`Saved to vault: ${savedVaultPath}`}>
+						<span className="liber-voice-saved-chip" title={`Saved to vault: ${savedVaultPath}`}>
 							Saved: {savedName}
 						</span>
 					) : onSaveToVault ? (
 						<button
 							type="button"
-							className="liber-stt-chip-btn is-accent"
+							className="liber-voice-chip-btn is-accent"
 							onClick={onSaveToVault}
 						>
 							{t("dictate.saveToVault")}
@@ -197,7 +197,7 @@ export function AudioPlayerBar({
 					) : null}
 
 					{onDownloadWav ? (
-						<button type="button" className="liber-stt-chip-btn" onClick={onDownloadWav}>
+						<button type="button" className="liber-voice-chip-btn" onClick={onDownloadWav}>
 							{t("dictate.saveAudio")}
 						</button>
 					) : null}
@@ -205,7 +205,7 @@ export function AudioPlayerBar({
 					{onDiscardAudio ? (
 						<button
 							type="button"
-							className="liber-stt-chip-btn is-muted"
+							className="liber-voice-chip-btn is-muted"
 							aria-label={t("dictate.discardAudio")}
 							onClick={onDiscardAudio}
 						>

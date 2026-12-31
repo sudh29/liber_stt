@@ -31,7 +31,7 @@ describe("DictationController", () => {
 		const editor = new MockEditor("Morning thoughts:", 17);
 		app.workspace.setActiveView(new MarkdownView(note, editor as any));
 
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		const controller = new DictationController(app as any, plugin as any);
 
 		// Seed local models
@@ -72,6 +72,55 @@ describe("DictationController", () => {
 		expect(controller.getSnapshot().status).toBe("listening");
 
 		capturedOnChunk?.(new Float32Array(640).fill(0.08));
+
+		// Simulate live committed words arriving during active dictation and editing a misrecognized word inline
+		vi.spyOn(controller.engine, "pushAudio").mockResolvedValueOnce([
+			{
+				type: "commit",
+				words: [
+					{ text: "Meet", start: 0.1, end: 0.3 },
+					{ text: "bare", start: 0.3, end: 0.6 },
+					{ text: "now", start: 0.6, end: 0.9 },
+				],
+			},
+		]);
+		capturedOnChunk?.(new Float32Array(640).fill(0.09));
+		await new Promise((r) => setTimeout(r, 15));
+		expect(controller.updateCommittedWord(1, "Bear", 0.3)).toBe(true);
+		expect(controller.getSnapshot().fullText).toContain("Bear");
+		expect(editor.getValue()).toContain("Bear");
+
+		// Replace transcript via Edit mode while preserving newly appended words after baseCommittedCount
+		controller.replaceTranscriptText("Meet Bear at home", 2);
+		expect(controller.getSnapshot().committedWords.map((w) => w.text)).toEqual([
+			"Meet",
+			"Bear",
+			"at",
+			"home",
+			"now",
+		]);
+		expect(controller.getSnapshot().committedWords[0]?.start).toBeCloseTo(0.1, 3);
+		expect(controller.getSnapshot().committedWords[4]?.start).toBeCloseTo(0.6, 3);
+
+		// Clearing a single word via empty input removes only that token
+		expect(controller.updateCommittedWord(2, "   ")).toBe(true);
+		expect(controller.getSnapshot().committedWords.map((w) => w.text)).toEqual([
+			"Meet",
+			"Bear",
+			"home",
+			"now",
+		]);
+
+		// Shifted-index timestamp lookup + multi-word + newline replacement edge cases
+		expect(controller.updateCommittedWord(0, "right now", 0.6)).toBe(true);
+		controller.replaceTranscriptText("Line one\n\nLine two");
+		expect(
+			controller.getSnapshot().committedWords.map((w) => w.text)
+		).toEqual(["Line", "one", "\n\n", "Line", "two"]);
+		expect(controller.getSnapshot().fullText).toContain("Line one\n\nLine two");
+		expect(controller.updateCommittedWord(99, "nope")).toBe(false);
+
+		// Now finishSession replaces stream in mock, testing stop & finalization
 		await controller.stopDictation();
 
 		expect(controller.getSnapshot().status).toBe("idle");
@@ -88,7 +137,7 @@ describe("DictationController", () => {
 
 	it("transcribes vault WAV file offline via TinyASR file API", async () => {
 		const app = new App();
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		const controller = new DictationController(app as any, plugin as any);
 
 		const validVad = createMockVadBytes();
@@ -122,7 +171,7 @@ describe("DictationController", () => {
 		const editor = new MockEditor("Intro", 5);
 		app.workspace.setActiveView(new MarkdownView(note, editor as any));
 
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		plugin.settings.defaultLanguage = "auto";
 		plugin.settings.saveAudioClips = true;
 		plugin.settings.audioClipsFolder = "Voice Clips";
@@ -191,7 +240,7 @@ describe("DictationController", () => {
 		const editor = new MockEditor("", 0);
 		app.workspace.setActiveView(new MarkdownView(note, editor as any));
 
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		plugin.settings.defaultLanguage = "auto";
 		plugin.settings.insertionMode = "commit-only";
 		const controller = new DictationController(app as any, plugin as any);
@@ -259,7 +308,7 @@ describe("DictationController", () => {
 
 	it("handles real WASM init/load error propagation and audioCapture error recovery", async () => {
 		const app = new App();
-		const plugin = new MockHostPlugin(app as any, { id: "liber-stt" });
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
 		const controller = new DictationController(app as any, plugin as any);
 
 		await controller.modelStorage.saveModel("silero_vad.onnx", createMockVadBytes(9));
@@ -318,7 +367,7 @@ describe("DictationController extended workflows", () => {
 	it("refreshes input devices into snapshot", async () => {
 		const app = new App();
 		const plugin = {
-			manifest: { id: "liber-stt", dir: ".obsidian/plugins/liber-stt" },
+			manifest: { id: "liber-voice", dir: ".obsidian/plugins/liber-voice" },
 			settings: makeFullPluginSettings(),
 			saveSettings: vi.fn().mockResolvedValue(undefined),
 		};
@@ -344,7 +393,7 @@ describe("DictationController extended workflows", () => {
 	it("appends current or explicit transcript to daily note", async () => {
 		const app = new App();
 		const plugin = {
-			manifest: { id: "liber-stt", dir: ".obsidian/plugins/liber-stt" },
+			manifest: { id: "liber-voice", dir: ".obsidian/plugins/liber-voice" },
 			settings: makeFullPluginSettings(),
 			saveSettings: vi.fn().mockResolvedValue(undefined),
 		};
@@ -363,7 +412,7 @@ describe("DictationController extended workflows", () => {
 	it("verifies installed models and surfaces download failures safely", async () => {
 		const app = new App();
 		const plugin = {
-			manifest: { id: "liber-stt", dir: ".obsidian/plugins/liber-stt" },
+			manifest: { id: "liber-voice", dir: ".obsidian/plugins/liber-voice" },
 			settings: makeFullPluginSettings(),
 			saveSettings: vi.fn().mockResolvedValue(undefined),
 		};
@@ -461,6 +510,189 @@ describe("DictationController extended workflows", () => {
 		internals.recordedChunks = [new Float32Array(1600).fill(0.1)];
 		plugin.settings.audioClipsFolder = "../outside-vault";
 		expect(await controller.saveRecordedAudioToVault()).toBeNull();
+
+		// Valid vault-root save + history update on post-dictation edit
+		plugin.settings.audioClipsFolder = "/";
+		const rootSaved = await controller.saveRecordedAudioToVault();
+		expect(rootSaved?.path).toMatch(/^dictation-.*\.wav$/);
+
+		await controller.historyService.clearHistory();
+		const added = await controller.historyService.addEntry(
+			{
+				language: "en",
+				modelFile: "en-ru-uk.tzf",
+				text: "Meet bare now",
+				durationSec: 1.5,
+				source: "microphone",
+			},
+			10
+		);
+		(controller as unknown as { historyEntries: typeof added }).historyEntries = added;
+		(controller as unknown as { sessionActive: boolean }).sessionActive = false;
+		(controller as unknown as { patchSnapshot: (p: Record<string, unknown>) => void }).patchSnapshot({
+			committedWords: [
+				{ text: "Meet", start: 0, end: 0.3 },
+				{ text: "bare", start: 0.3, end: 0.6 },
+				{ text: "now", start: 0.6, end: 0.9 },
+			],
+			openWords: [],
+			tailWords: [],
+			fullText: "Meet bare now",
+		});
+		expect(controller.updateCommittedWord(1, "Bear", 0.3)).toBe(true);
+		expect(controller.getHistory()[0]?.text).toBe("Meet Bear now");
+
+		// verifyInstalledModels valid & corrupted branches
+		const verifySpy = vi
+			.spyOn(controller.modelStorage, "verifyInstalledModels")
+			.mockResolvedValueOnce({ valid: ["en-ru-uk.tzf"], corrupted: [] })
+			.mockResolvedValueOnce({ valid: [], corrupted: ["en-ru-uk.tzf"] });
+		expect((await controller.verifyInstalledModels()).valid).toEqual(["en-ru-uk.tzf"]);
+		expect((await controller.verifyInstalledModels()).corrupted).toEqual(["en-ru-uk.tzf"]);
+		verifySpy.mockRestore();
+
+		// Exercise auto-LID live switch, replaySession, runFinalLanguageCheck & transcribeAudioFile auto-LID
+		const lidPlugin = new MockHostPlugin(app as any, { id: "liber-voice" });
+		lidPlugin.settings.defaultLanguage = "auto";
+		const lidCtrl = new DictationController(app as any, lidPlugin as any);
+		const validTzf = new Uint8Array(32);
+		validTzf.set(new TextEncoder().encode("TZF7"));
+		await lidCtrl.modelStorage.saveModel("silero_vad.onnx", createMockVadBytes());
+		await lidCtrl.modelStorage.saveModel("tinylid.bin", createMockLidBytes());
+		await lidCtrl.modelStorage.saveModel("en-ru-uk.tzf", validTzf);
+		await lidCtrl.modelStorage.saveModel("fr-de.tzf", validTzf);
+		await lidCtrl.refreshLocalState();
+
+		let micCbs: {
+			onChunk: (pcm: Float32Array) => void;
+			onMeter?: (m: { peak: number; rms: number; dbFs: number }) => void;
+			onWarning?: (msg: string) => void;
+			onInterrupted?: (msg: string) => void;
+		} | null = null;
+		vi.spyOn(lidCtrl.audioCapture, "start").mockImplementation(async (cbs) => {
+			micCbs = cbs;
+		});
+		vi.spyOn(lidCtrl.audioCapture, "stop").mockResolvedValue();
+		vi.spyOn(lidCtrl.engine, "isInitialized").mockReturnValue(true);
+		vi.spyOn(lidCtrl.engine, "isModelLoaded").mockReturnValue(true);
+		vi.spyOn(lidCtrl.engine, "startSession").mockResolvedValue("en");
+		vi.spyOn(lidCtrl.engine, "pushAudio").mockResolvedValue([]);
+		vi.spyOn(lidCtrl.engine, "finishSession").mockResolvedValue([]);
+		const replaySpy = vi.spyOn(lidCtrl.engine, "replaySession").mockResolvedValue([
+			{ type: "commit", words: [{ text: "Bonjour", start: 0, end: 0.6 }] },
+		]);
+		vi.spyOn(lidCtrl.engine, "predictLanguage").mockResolvedValue({
+			lang: "fr",
+			p: 0.92,
+			top: [{ lang: "fr", p: 0.92 }],
+		});
+
+		await lidCtrl.startDictation();
+		micCbs?.onMeter?.({ peak: 0.5, rms: 0.3, dbFs: -10 });
+		micCbs?.onWarning?.("Quiet mic");
+		// Push > 1.2s of audible 16kHz speech to cross TINYLID_CHECKPOINTS[0], then flush a chunk after microtask
+		for (let i = 0; i < 32; i++) {
+			micCbs?.onChunk(new Float32Array(640).fill(0.25));
+		}
+		await Promise.resolve();
+		await Promise.resolve();
+		micCbs?.onChunk(new Float32Array(640).fill(0.25));
+		await new Promise((r) => setTimeout(r, 30));
+		expect(replaySpy).toHaveBeenCalled();
+
+		// Now test runFinalLanguageCheck with unsure top[] candidate
+		const lidInternals = lidCtrl as unknown as { lidConfirmed: boolean; sessionLang: string };
+		lidInternals.lidConfirmed = false;
+		lidInternals.sessionLang = "en";
+		vi.spyOn(lidCtrl.engine, "predictLanguage").mockResolvedValueOnce({
+			lang: "other",
+			p: 0.3,
+			top: [{ lang: "fr", p: 0.55 }],
+		});
+		await lidCtrl.stopDictation();
+
+		// Test transcribeAudioFile with auto-LID detecting French from WAV
+		const wavSpeech = encodePcmToWavBuffer([new Float32Array(16000).fill(0.2)], 16000);
+		vi.spyOn(lidCtrl.engine, "predictLanguage").mockResolvedValueOnce({
+			lang: "fr",
+			p: 0.85,
+			top: [{ lang: "fr", p: 0.85 }],
+		});
+		const txSpy = vi.spyOn(lidCtrl.engine, "transcribeFile").mockImplementation(async (opts) => {
+			opts.onProgress?.(0.5, "fr");
+			return {
+				words: [{ text: "Salut", start: 0, end: 0.4 }],
+				lang: "fr",
+				rtf: 0.1,
+				durationSec: 1.0,
+			};
+		});
+		expect(await lidCtrl.transcribeAudioFile({ name: "fr.wav", extension: "wav", data: wavSpeech })).toBe("Salut");
+		expect(txSpy).toHaveBeenCalled();
+
+		// Exercise listInstalledModels, onInterrupted, missing-model transcribe throw, empty word edit & download AbortError/error branches
+		expect((await lidCtrl.listInstalledModels()).length).toBeGreaterThanOrEqual(4);
+		lidCtrl.clearTranscript();
+		expect(lidCtrl.updateCommittedWord(0, "x")).toBe(false);
+		const lidPriv = lidCtrl as unknown as {
+			installedModelsCache: Set<string>;
+			lidConfirmed: boolean;
+			lidStep: number;
+			sessionLang: string;
+			maybeStepLanguageDetection: () => Promise<void>;
+		};
+		// Same-language detection confirms immediately
+		lidPriv.lidConfirmed = false;
+		lidPriv.lidStep = 0;
+		lidPriv.sessionLang = "en";
+		vi.spyOn(lidCtrl.engine, "predictLanguage").mockResolvedValueOnce({
+			lang: "en",
+			p: 0.95,
+			top: [{ lang: "en", p: 0.95 }],
+		});
+		await lidPriv.maybeStepLanguageDetection();
+		// Unsure prediction returns cleanly
+		lidPriv.lidConfirmed = false;
+		lidPriv.lidStep = 0;
+		vi.spyOn(lidCtrl.engine, "predictLanguage").mockResolvedValueOnce({
+			lang: "other",
+			p: 0.2,
+			top: [{ lang: "other", p: 0.2 }],
+		});
+		await lidPriv.maybeStepLanguageDetection();
+		// Missing target model returns cleanly without switching
+		lidPriv.lidConfirmed = false;
+		lidPriv.lidStep = 0;
+		vi.spyOn(lidCtrl.engine, "predictLanguage").mockResolvedValueOnce({
+			lang: "ja",
+			p: 0.95,
+			top: [{ lang: "ja", p: 0.95 }],
+		});
+		await lidPriv.maybeStepLanguageDetection();
+
+		// onInterrupted callback stops dictation cleanly
+		await lidCtrl.startDictation();
+		micCbs?.onInterrupted?.("OS audio interrupted");
+		await new Promise((r) => setTimeout(r, 10));
+
+		// Missing target model throws in transcribeAudioFile
+		lidPriv.installedModelsCache.delete("en-ru-uk.tzf");
+		lidPriv.installedModelsCache.delete("fr-de.tzf");
+		lidPlugin.settings.defaultLanguage = "en";
+		await expect(
+			lidCtrl.transcribeAudioFile({ name: "miss.wav", extension: "wav", data: wavSpeech })
+		).rejects.toThrow(/not installed/i);
+
+		// downloadRequiredModelsForLanguage failure surfaces error status cleanly
+		vi.spyOn(lidCtrl.modelStorage, "downloadModel").mockRejectedValueOnce(new Error("Mirror offline"));
+		await expect(lidCtrl.downloadRequiredModelsForLanguage("en", false)).rejects.toThrow(/Mirror offline/);
+		expect(lidCtrl.getSnapshot().status).toBe("error");
+
+		// downloadModelFile AbortError exits cleanly
+		vi.spyOn(lidCtrl.modelStorage, "downloadModel").mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+		await expect(lidCtrl.downloadModelFile("tinypar.tpar")).resolves.toBeUndefined();
+
+		await lidCtrl.dispose();
 
 		await controller.dispose();
 		vi.restoreAllMocks();

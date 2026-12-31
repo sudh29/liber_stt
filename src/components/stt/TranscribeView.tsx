@@ -1,5 +1,6 @@
 import React from "react";
 import { formatLanguageDisplayName } from "@/constants";
+import { formatTinyAsrWords } from "@/editor";
 import type { DictationHistoryEntry, DictationSnapshot } from "@/types";
 import { t } from "@/utils/i18n/i18n";
 import { copyTextToClipboard } from "@/utils/ui/clipboard";
@@ -15,6 +16,8 @@ export interface TranscribeViewProps {
 	onInsertAtCursor: (text?: string) => void;
 	onAppendDailyNote: (text?: string) => void;
 	onCreateNote: (text?: string) => void;
+	onEditWord?: (index: number, nextText: string, expectedStart?: number) => void;
+	onUpdateTranscriptText?: (nextText: string) => void;
 	onClearHistory: () => void;
 }
 
@@ -26,13 +29,23 @@ export function TranscribeView({
 	onInsertAtCursor,
 	onAppendDailyNote,
 	onCreateNote,
+	onEditWord,
+	onUpdateTranscriptText,
 	onClearHistory,
 }: TranscribeViewProps) {
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 	const audioRef = React.useRef<HTMLAudioElement>(null);
 	const [isDragOver, setIsDragOver] = React.useState(false);
 	const [activeTimeSec, setActiveTimeSec] = React.useState<number | null>(null);
+	const [isEditingResult, setIsEditingResult] = React.useState(false);
+	const [resultDraft, setResultDraft] = React.useState("");
 	const isBusy = snapshot.status === "transcribing-file" || snapshot.status === "listening";
+
+	React.useEffect(() => {
+		if (!snapshot.fullText && snapshot.committedWords.length === 0) {
+			setIsEditingResult(false);
+		}
+	}, [snapshot.fullText, snapshot.committedWords.length]);
 
 	const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
 		e.preventDefault();
@@ -52,9 +65,9 @@ export function TranscribeView({
 	};
 
 	return (
-		<div className="liber-stt-transcribe-page">
+		<div className="liber-voice-transcribe-page">
 			<div
-				className={`liber-stt-dropzone ${isDragOver ? "is-dragover" : ""}`}
+				className={`liber-voice-dropzone ${isDragOver ? "is-dragover" : ""}`}
 				onDragOver={(e) => {
 					e.preventDefault();
 					setIsDragOver(true);
@@ -62,8 +75,8 @@ export function TranscribeView({
 				onDragLeave={() => setIsDragOver(false)}
 				onDrop={handleDrop}
 			>
-				<p className="liber-stt-dropzone-text">{t("transcribe.dropHint")}</p>
-				<div className="liber-stt-dropzone-actions">
+				<p className="liber-voice-dropzone-text">{t("transcribe.dropHint")}</p>
+				<div className="liber-voice-dropzone-actions">
 					<button
 						type="button"
 						className="mod-cta"
@@ -83,7 +96,7 @@ export function TranscribeView({
 						ref={fileInputRef}
 						type="file"
 						accept="audio/*,video/*"
-						className="liber-stt-hidden-input"
+						className="liber-voice-hidden-input"
 						aria-label="Choose audio or video file to transcribe"
 						onChange={(e) => {
 							const f = e.target.files?.[0];
@@ -95,22 +108,64 @@ export function TranscribeView({
 			</div>
 
 			{snapshot.status === "transcribing-file" ? (
-				<div className="liber-stt-progress-card" role="status" aria-live="polite">
+				<div className="liber-voice-progress-card" role="status" aria-live="polite">
 					<progress value={snapshot.fileProgress} max={1} />
 					<span>{snapshot.statusDetail}</span>
 				</div>
 			) : null}
 
 			{snapshot.errorMessage ? (
-				<div className="liber-stt-error-banner" role="alert">
+				<div className="liber-voice-error-banner" role="alert">
 					{snapshot.errorMessage}
 				</div>
 			) : null}
 
 			{snapshot.fullText ? (
-				<div className="liber-stt-result-card">
-					<div className="liber-stt-result-meta">
+				<div className="liber-voice-result-card">
+					<div className="liber-voice-result-meta">
 						<span>{snapshot.statusDetail}</span>
+						{onUpdateTranscriptText ? (
+							<span className="liber-voice-header-meta">
+								{isEditingResult ? (
+									<>
+										<button
+											type="button"
+											className="liber-voice-transcript-edit-btn"
+											onClick={() => setIsEditingResult(false)}
+										>
+											{t("common.cancel")}
+										</button>
+										<button
+											type="button"
+											className="liber-voice-transcript-edit-btn is-active"
+											aria-label="Save transcript edits"
+											onClick={() => {
+												onUpdateTranscriptText(resultDraft);
+												setIsEditingResult(false);
+											}}
+										>
+											Done
+										</button>
+									</>
+								) : (
+									<button
+										type="button"
+										className="liber-voice-transcript-edit-btn"
+										aria-label="Edit transcript"
+										onClick={() => {
+											setResultDraft(
+												snapshot.committedWords.length > 0
+													? formatTinyAsrWords(snapshot.committedWords)
+													: snapshot.fullText
+											);
+											setIsEditingResult(true);
+										}}
+									>
+										Edit
+									</button>
+								)}
+							</span>
+						) : null}
 					</div>
 					{snapshot.audioPreviewUrl ? (
 						<AudioPlayerBar
@@ -121,17 +176,38 @@ export function TranscribeView({
 							onEnded={() => setActiveTimeSec(null)}
 						/>
 					) : null}
-					<div className="liber-stt-result-text">
-						<TimestampedTranscript
-							committedWords={snapshot.committedWords}
-							partialText={snapshot.partialText}
-							audioPreviewUrl={snapshot.audioPreviewUrl}
-							placeholder=""
-							onSeekWord={handleSeekWord}
-							activeTimeSec={activeTimeSec}
-						/>
+					<div className="liber-voice-result-text">
+						{isEditingResult ? (
+							<textarea
+								className="liber-voice-transcript-editor"
+								aria-label="Edit transcript text"
+								value={resultDraft}
+								onChange={(e) => setResultDraft(e.target.value)}
+								onKeyDown={(e) => {
+									if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+										e.preventDefault();
+										onUpdateTranscriptText?.(resultDraft);
+										setIsEditingResult(false);
+									} else if (e.key === "Escape") {
+										e.preventDefault();
+										setIsEditingResult(false);
+									}
+								}}
+								autoFocus
+							/>
+						) : (
+							<TimestampedTranscript
+								committedWords={snapshot.committedWords}
+								partialText={snapshot.partialText}
+								audioPreviewUrl={snapshot.audioPreviewUrl}
+								placeholder=""
+								onSeekWord={handleSeekWord}
+								onEditWord={onEditWord}
+								activeTimeSec={activeTimeSec}
+							/>
+						)}
 					</div>
-					<div className="liber-stt-result-actions">
+					<div className="liber-voice-result-actions">
 						<button type="button" className="mod-cta" onClick={() => onInsertAtCursor()}>
 							{t("transcribe.exportToNote")}
 						</button>
@@ -153,8 +229,8 @@ export function TranscribeView({
 				</div>
 			) : null}
 
-			<div className="liber-stt-history-section">
-				<div className="liber-stt-history-header">
+			<div className="liber-voice-history-section">
+				<div className="liber-voice-history-header">
 					<h3>{t("transcribe.historyTitle")}</h3>
 					{history.length > 0 ? (
 						<button type="button" onClick={onClearHistory}>
@@ -163,20 +239,20 @@ export function TranscribeView({
 					) : null}
 				</div>
 				{history.length === 0 ? (
-					<p className="liber-stt-history-empty">{t("transcribe.historyEmpty")}</p>
+					<p className="liber-voice-history-empty">{t("transcribe.historyEmpty")}</p>
 				) : (
-					<ul className="liber-stt-history-list">
+					<ul className="liber-voice-history-list">
 						{history.slice(0, 30).map((item) => (
-							<li key={item.id} className="liber-stt-history-item">
-								<div className="liber-stt-history-meta">
+							<li key={item.id} className="liber-voice-history-item">
+								<div className="liber-voice-history-meta">
 									<span>
 										{formatLanguageDisplayName(item.language)} ·{" "}
 										{item.durationSec.toFixed(1)}s · {item.source}
 									</span>
 									<span>{new Date(item.timestamp).toLocaleTimeString()}</span>
 								</div>
-								<div className="liber-stt-history-text">{item.text}</div>
-								<div className="liber-stt-history-actions">
+								<div className="liber-voice-history-text">{item.text}</div>
+								<div className="liber-voice-history-actions">
 									<button type="button" onClick={() => onInsertAtCursor(item.text)}>
 										Insert
 									</button>

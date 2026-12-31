@@ -28,6 +28,7 @@ import {
 	DailyNoteExportService,
 	EditorIntegrationService,
 	formatTinyAsrWords,
+	rebuildWordTokensFromText,
 } from "@/editor";
 import { ModelStorageService, TinyAsrEngine } from "@/inference";
 import type {
@@ -791,6 +792,105 @@ export class DictationController {
 		});
 	}
 
+	/**
+	 * Edits a single committed word token in place (or deletes it when cleared) and syncs
+	 * any active live editor anchor immediately.
+	 */
+	updateCommittedWord(index: number, nextText: string, expectedStart?: number): boolean {
+		const previousFullText = this.snapshot.fullText;
+		const current = [...this.snapshot.committedWords];
+		if (current.length === 0) return false;
+
+		let targetIndex = index;
+		const atIndex = current[index];
+		if (
+			expectedStart !== undefined &&
+			(!atIndex || Math.abs(atIndex.start - expectedStart) > 0.001)
+		) {
+			const matched = current.findIndex((w) => Math.abs(w.start - expectedStart) <= 0.001);
+			if (matched === -1) return false;
+			targetIndex = matched;
+		}
+		if (targetIndex < 0 || targetIndex >= current.length) return false;
+
+		const target = current[targetIndex]!;
+		const trimmed = nextText.trim();
+		if (!trimmed) {
+			current.splice(targetIndex, 1);
+		} else {
+			const split = trimmed.split(/\s+/).filter(Boolean);
+			const replacements: typeof current = split.map((word, offset) => ({
+				text: word,
+				start: target.start,
+				end: target.end,
+				...(offset === 0 && target.join ? { join: true } : {}),
+			}));
+			current.splice(targetIndex, 1, ...replacements);
+		}
+
+		const committedText = formatTinyAsrWords(current);
+		const fullText = formatTinyAsrWords([
+			...current,
+			...this.snapshot.openWords,
+			...this.snapshot.tailWords,
+		]);
+
+		this.patchSnapshot({
+			committedWords: current,
+			fullText,
+		});
+		this.syncEditedTranscriptToEditor(committedText, fullText);
+		this.syncHistoryAfterEdit(previousFullText, fullText);
+		return true;
+	}
+
+	/**
+	 * Replaces the committed transcript from inline full-text editing while preserving any
+	 * trailing words appended after `baseCommittedCount` during active dictation.
+	 */
+	replaceTranscriptText(nextText: string, baseCommittedCount?: number): void {
+		const previousFullText = this.snapshot.fullText;
+		const current = this.snapshot.committedWords;
+		const hasNewTail =
+			typeof baseCommittedCount === "number" &&
+			baseCommittedCount >= 0 &&
+			current.length > baseCommittedCount;
+
+		const editedHead = rebuildWordTokensFromText(
+			nextText,
+			hasNewTail ? current.slice(0, baseCommittedCount) : current
+		);
+		const nextCommitted = hasNewTail
+			? [...editedHead, ...current.slice(baseCommittedCount)]
+			: editedHead;
+
+		const committedText = formatTinyAsrWords(nextCommitted);
+		const fullText = formatTinyAsrWords([
+			...nextCommitted,
+			...this.snapshot.openWords,
+			...this.snapshot.tailWords,
+		]);
+
+		this.patchSnapshot({
+			committedWords: nextCommitted,
+			fullText,
+		});
+		this.syncEditedTranscriptToEditor(committedText, fullText);
+		this.syncHistoryAfterEdit(previousFullText, fullText);
+	}
+
+	private syncHistoryAfterEdit(previousText: string, nextText: string): void {
+		if (this.sessionActive) return;
+		const prevClean = previousText.trim();
+		const nextClean = nextText.trim();
+		if (!prevClean || !nextClean || prevClean === nextClean) return;
+		const head = this.historyEntries[0];
+		if (head && head.text === prevClean) {
+			this.historyEntries = [{ ...head, text: nextClean }, ...this.historyEntries.slice(1)];
+			void this.historyService.updateLatestEntryText(prevClean, nextClean);
+		}
+	}
+
 	clearTranscript(): void {
 		this.recordedChunks = [];
 		this.revokeAudioPreviewUrl();
@@ -921,6 +1021,14 @@ export class DictationController {
 			partialText,
 		});
 
+		this.syncEditedTranscriptToEditor(committedText, fullText, committedChanged);
+	}
+
+	private syncEditedTranscriptToEditor(
+		committedText: string,
+		fullText: string,
+		committedUpdated = true
+	): void {
 		const mode = this.plugin.settings.insertionMode;
 		if (mode === "live-cursor") {
 			this.editorService.updateLiveDraft(fullText, {
@@ -928,7 +1036,7 @@ export class DictationController {
 				smartSpacing: this.plugin.settings.smartSpacing,
 				trailingSpace: this.plugin.settings.trailingSpace,
 			});
-		} else if (mode === "commit-only" && committedChanged) {
+		} else if (mode === "commit-only" && committedUpdated) {
 			this.editorService.updateLiveDraft(committedText, {
 				mode,
 				smartSpacing: this.plugin.settings.smartSpacing,

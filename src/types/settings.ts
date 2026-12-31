@@ -1,5 +1,5 @@
 /**
- * Plugin settings definitions and defaults for Liber Speech-to-Text.
+ * Plugin settings definitions and defaults for Liber Voice.
  */
 
 export type InsertionMode = "live-cursor" | "commit-only" | "manual";

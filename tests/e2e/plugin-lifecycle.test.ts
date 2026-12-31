@@ -4,14 +4,14 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import { App } from "obsidian";
-import LiberSttPlugin from "@/main";
+import LiberVoicePlugin from "@/main";
 import { VIEW_TYPE_STT } from "@/views/SttSidebarView";
 import { SttRoot } from "@/components/root/SttRoot";
 
-describe("E2E: Liber Speech-to-Text Plugin Lifecycle & UI", () => {
+describe("E2E: Liber Voice Plugin Lifecycle & UI", () => {
 	it("registers commands, ribbon, view, settings tab, and renders React tabs cleanly", async () => {
 		const app = new App();
-		const plugin = new LiberSttPlugin(app as any, { id: "liber-stt", version: "1.5.0" });
+		const plugin = new LiberVoicePlugin(app as any, { id: "liber-voice", version: "1.5.0" });
 
 		await plugin.onload();
 

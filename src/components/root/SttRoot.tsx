@@ -141,7 +141,7 @@ export function SttRoot({ view }: SttRootProps) {
 		const url = URL.createObjectURL(blob);
 		const a = createEl("a");
 		a.href = url;
-		a.download = `liber-stt-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.wav`;
+		a.download = `liber-voice-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.wav`;
 		a.click();
 		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 	};
@@ -165,8 +165,8 @@ export function SttRoot({ view }: SttRootProps) {
 
 	return (
 		<ErrorBoundary>
-			<div className={`liber-stt-view-shell ${isListening ? "is-listening" : ""}`}>
-				<div className="liber-stt-nav-header-bar">
+			<div className={`liber-voice-view-shell ${isListening ? "is-listening" : ""}`}>
+				<div className="liber-voice-nav-header-bar">
 					<NavigationBar
 						activeTab={activeTab}
 						missingRequiredModel={!hasRequiredModels}
@@ -177,7 +177,7 @@ export function SttRoot({ view }: SttRootProps) {
 					/>
 				</div>
 
-				<div className="liber-stt-main-content">
+				<div className="liber-voice-main-content">
 					{activeTab === "dictate" ? (
 						<DictationView
 							snapshot={snapshot}
@@ -216,6 +216,12 @@ export function SttRoot({ view }: SttRootProps) {
 							onCreateNote={() => {
 								void controller.createNoteFromCurrentTranscript();
 							}}
+							onEditWord={(idx, nextText, expectedStart) => {
+								controller.updateCommittedWord(idx, nextText, expectedStart);
+							}}
+							onUpdateTranscriptText={(nextText, baseCount) => {
+								controller.replaceTranscriptText(nextText, baseCount);
+							}}
 							onSaveToVault={() => {
 								void controller.saveRecordedAudioToVault();
 							}}
@@ -251,6 +257,12 @@ export function SttRoot({ view }: SttRootProps) {
 								} else {
 									void controller.createNoteFromCurrentTranscript();
 								}
+							}}
+							onEditWord={(idx, nextText, expectedStart) => {
+								controller.updateCommittedWord(idx, nextText, expectedStart);
+							}}
+							onUpdateTranscriptText={(nextText) => {
+								controller.replaceTranscriptText(nextText);
 							}}
 							onClearHistory={() => {
 								void controller.historyService

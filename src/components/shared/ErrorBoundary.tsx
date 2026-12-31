@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<Props, State> {
 	}
 
 	componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-		console.error("Liber Speech-to-Text encountered an unhandled UI error:", error, errorInfo);
+		console.error("Liber Voice encountered an unhandled UI error:", error, errorInfo);
 	}
 
 	handleReset = (): void => {
@@ -32,11 +32,11 @@ export class ErrorBoundary extends Component<Props, State> {
 	render(): ReactNode {
 		if (this.state.hasError) {
 			return (
-				<div className="liber-stt-error-boundary">
-					<p className="liber-stt-error-title">
-						{this.props.fallbackTitle || "Something went wrong in Liber Speech-to-Text."}
+				<div className="liber-voice-error-boundary">
+					<p className="liber-voice-error-title">
+						{this.props.fallbackTitle || "Something went wrong in Liber Voice."}
 					</p>
-					<pre className="liber-stt-error-detail">{this.state.error?.message}</pre>
+					<pre className="liber-voice-error-detail">{this.state.error?.message}</pre>
 					<button type="button" className="mod-cta" onClick={this.handleReset}>
 						{t("common.ok")}
 					</button>
