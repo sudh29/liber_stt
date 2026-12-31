@@ -1,0 +1,69 @@
+name: Bug report
+description: Report a reproducible problem with Liber Voice.
+title: "[Bug]: "
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please avoid including private audio, transcripts, vault paths, or other sensitive data.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: OS / device
+      options:
+        - Linux
+        - Android
+        - iPadOS / iOS
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: obsidian-version
+    attributes:
+      label: Obsidian version
+      placeholder: e.g. 1.13.4
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Liber Voice version
+      placeholder: e.g. 1.5.5
+    validations:
+      required: true
+  - type: dropdown
+    id: audio-backend
+    attributes:
+      label: Audio backend
+      description: Select the backend shown in diagnostics, or Not sure.
+      options:
+        - AudioWorklet
+        - ScriptProcessor
+        - Not sure
+        - Not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command or view used and the exact steps that trigger the problem.
+      placeholder: 1. Open …\n2. Start dictation …\n3. Observe …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and relevant logs
+      description: Redact personal or vault-specific information before sharing logs.
+    validations:
+      required: true

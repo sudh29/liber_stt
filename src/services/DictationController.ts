@@ -1,11 +1,9 @@
-import { App, normalizePath, Notice, Plugin, TFile } from "obsidian";
+import { App, Notice, Plugin, TFile } from "obsidian";
 import {
 	AudioCaptureAdapter,
-	concatFloat32Arrays,
 	decodeAudioBufferTo16kPcm,
 	detectPlatformCapabilities,
 	encodePcmToWavBlob,
-	encodePcmToWavBuffer,
 	extractSpeechFrames16k,
 	loadValidatedTinyAsrWasm,
 	TINYASR_SAMPLE_RATE,
@@ -17,10 +15,8 @@ import {
 	resolveExactModelLanguageCode,
 	resolveModelForLanguage,
 	TINYASR_LID_FILE,
-	TINYASR_MODELS,
 	TINYASR_PARA_FILE,
 	TINYASR_VAD_FILE,
-	TINYLID_CHECKPOINTS,
 	TINYLID_MOVE_THRESHOLD,
 } from "@/constants";
 import {
@@ -28,15 +24,14 @@ import {
 	DailyNoteExportService,
 	EditorIntegrationService,
 	formatTinyAsrWords,
-	rebuildWordTokensFromText,
 } from "@/editor";
 import { ModelStorageService, TinyAsrEngine } from "@/inference";
 import type {
 	AudioMeterSample,
 	DictationHistoryEntry,
 	DictationSnapshot,
+	InsertionMode,
 	InstalledModelInfo,
-	LanguageDetectionResult,
 	ModelDownloadProgress,
 	ModelIntegrityReport,
 	PlatformCapabilitiesReport,
@@ -44,8 +39,10 @@ import type {
 	TinyAsrEvent,
 } from "@/types";
 import { t, tWithParams } from "@/utils/i18n/i18n";
-import { sanitizeVaultFolderPath } from "@/utils/path";
+import { AudioClipStorageService } from "./AudioClipStorageService";
 import { DictationHistoryService } from "./DictationHistoryService";
+import { LanguageDetectionCoordinator } from "./LanguageDetectionCoordinator";
+import { applyTranscriptReplace, applyWordEdit, reduceTinyAsrEvents } from "./TranscriptEditHelper";
 import { WakeLockService } from "./WakeLockService";
 
 export interface DictationPluginHost extends Plugin {
@@ -68,6 +65,8 @@ export class DictationController {
 	public readonly dailyNoteService: DailyNoteExportService;
 	public readonly historyService: DictationHistoryService;
 	public readonly wakeLock = new WakeLockService();
+	private readonly audioClipStorage: AudioClipStorageService;
+	private readonly languageDetection: LanguageDetectionCoordinator;
 
 	private snapshot: DictationSnapshot;
 	private listeners = new Set<(snapshot: DictationSnapshot) => void>();
@@ -83,14 +82,14 @@ export class DictationController {
 	private sessionActive = false;
 	private sessionLang = "en";
 	private sessionModelFile = "en-ru-uk.tzf";
-	private lidStep = 0;
-	private lidBusy = false;
-	private lidConfirmed = false;
+	private sessionInsertionMode: InsertionMode | null = null;
+	private conflictNoticeShown = false;
+	private pendingModelsTab = false;
 	private activeDownloadAbort: AbortController | null = null;
 	private pushChain: Promise<void> = Promise.resolve();
 	private pendingLidPromise: Promise<void> | null = null;
 	private missingModelHandler?: (modelFile: string) => void;
-	private activePreviewObjectUrl: string | null = null;
+	private openSidebarHandler?: () => void | Promise<void>;
 
 	constructor(
 		private readonly app: App,
@@ -101,6 +100,18 @@ export class DictationController {
 		this.contextService = new ContextBiasService(app);
 		this.dailyNoteService = new DailyNoteExportService(app);
 		this.historyService = new DictationHistoryService(app, plugin);
+		this.audioClipStorage = new AudioClipStorageService(app);
+		this.languageDetection = new LanguageDetectionCoordinator({
+			engine: this.engine,
+			getRecordedChunks: () => this.recordedChunks,
+			getInstalledModels: () => this.installedModelsCache,
+			getSessionLanguage: () => this.sessionLang,
+			getRecentVariantByLang: () => this.plugin.settings.recentVariantByLang,
+			saveSettings: () => this.plugin.saveSettings(),
+			setDetection: (detection) => this.patchSnapshot({ detectedLanguage: detection }),
+			switchSessionLanguage: (lang, modelFile, finishAfterReplay) =>
+				this.switchSessionLanguage(lang, modelFile, finishAfterReplay),
+		});
 		this.wakeLock.setEnabled(plugin.settings.keepScreenAwake);
 
 		const initialLang =
@@ -124,6 +135,7 @@ export class DictationController {
 			durationSec: 0,
 			meter: { ...INITIAL_METER },
 			targetNotePath: null,
+			activeInsertionMode: null,
 			fileProgress: 0,
 			lastRtf: null,
 			hasRecordedAudio: false,
@@ -136,6 +148,20 @@ export class DictationController {
 
 	setMissingModelHandler(handler: (modelFile: string) => void): void {
 		this.missingModelHandler = handler;
+	}
+
+	setOpenSidebarHandler(handler: () => void | Promise<void>): void {
+		this.openSidebarHandler = handler;
+	}
+
+	consumePendingModelsTab(): boolean {
+		const pending = this.pendingModelsTab;
+		this.pendingModelsTab = false;
+		return pending;
+	}
+
+	getEffectiveInsertionMode(): InsertionMode {
+		return this.sessionInsertionMode ?? this.plugin.settings.insertionMode;
 	}
 
 	subscribe(listener: (snapshot: DictationSnapshot) => void): () => void {
@@ -331,15 +357,15 @@ export class DictationController {
 		this.emitSnapshot();
 	}
 
-	async toggleDictation(): Promise<void> {
+	async toggleDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
 		if (this.sessionActive || this.snapshot.status === "starting" || this.snapshot.status === "listening") {
 			await this.stopDictation();
 		} else {
-			await this.startDictation();
+			await this.startDictation(options);
 		}
 	}
 
-	async startDictation(): Promise<void> {
+	async startDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
 		if (this.sessionActive) return;
 
 		if (this.installedModelsCache.size === 0) {
@@ -366,12 +392,20 @@ export class DictationController {
 				errorMessage: msg,
 				activeModelFile: modelFile,
 			});
+			this.pendingModelsTab = true;
+			void this.openSidebarHandler?.();
 			this.missingModelHandler?.(missing);
 			return;
 		}
 
 		this.revokeAudioPreviewUrl();
-		const targetNotePath = this.editorService.captureSessionAnchor();
+		const effectiveMode: InsertionMode =
+			options?.insertionModeOverride ?? this.plugin.settings.insertionMode;
+		this.sessionInsertionMode = effectiveMode;
+		this.conflictNoticeShown = false;
+
+		const targetNotePath =
+			effectiveMode === "manual" ? null : this.editorService.captureSessionAnchor();
 		const noteContext = this.contextService.getActiveNoteContext(
 			this.plugin.settings.enableContextBiasing
 		);
@@ -386,9 +420,7 @@ export class DictationController {
 			this.plugin.settings.recentVariantByLang
 		);
 		this.sessionModelFile = modelFile;
-		this.lidStep = 0;
-		this.lidBusy = false;
-		this.lidConfirmed = false;
+		this.languageDetection.reset();
 		this.pushChain = Promise.resolve();
 		this.pendingLidPromise = null;
 
@@ -409,6 +441,7 @@ export class DictationController {
 			durationSec: 0,
 			meter: { ...INITIAL_METER },
 			targetNotePath,
+			activeInsertionMode: effectiveMode,
 			hasRecordedAudio: false,
 			audioPreviewUrl: null,
 			savedAudioVaultPath: null,
@@ -463,6 +496,7 @@ export class DictationController {
 			}
 
 			const langDisplay = formatLanguageDisplayName(resolved);
+			const targetName = targetNotePath?.split("/").pop() ?? targetNotePath;
 			this.patchSnapshot({
 				status: "listening",
 				statusDetail: isAuto
@@ -470,10 +504,18 @@ export class DictationController {
 					: `Listening locally (${langDisplay})…`,
 				hasRecordedAudio: this.recordedChunks.length > 0,
 			});
-			new Notice(t("notice.dictationStarted"), 2000);
+			if (effectiveMode === "live-cursor" && targetName) {
+				new Notice(tWithParams("notice.dictationStartedNote", { note: targetName }), 2200);
+			} else if (effectiveMode === "manual") {
+				new Notice(t("notice.dictationStartedPanel"), 2200);
+			} else {
+				new Notice(t("notice.dictationStarted"), 2000);
+			}
 		} catch (error) {
 			this.sessionActive = false;
 			this.sessionReady = false;
+			this.sessionInsertionMode = null;
+			this.conflictNoticeShown = false;
 			this.wakeLock.setActive(false);
 			await this.audioCapture.stop();
 			const message = error instanceof Error ? error.message : String(error);
@@ -481,6 +523,7 @@ export class DictationController {
 			this.patchSnapshot({
 				status: "error",
 				statusDetail: message,
+				activeInsertionMode: null,
 				errorMessage: message,
 			});
 		}
@@ -521,13 +564,18 @@ export class DictationController {
 			const finalText = this.snapshot.fullText.trim();
 			let savedClip: TFile | null = null;
 			if (this.plugin.settings.saveAudioClips && this.recordedChunks.length > 0) {
-				savedClip = await this.saveRecordedClipToVault();
+				savedClip = await this.audioClipStorage.saveClipToVault(
+					this.recordedChunks,
+					this.plugin.settings.audioClipsFolder ?? "Voice Notes"
+				);
 			}
 
+			const effectiveMode = this.getEffectiveInsertionMode();
+			const targetPath = this.snapshot.targetNotePath;
 			const { inserted, conflict } = await this.editorService.finalizeSessionAnchor(
 				finalText,
 				{
-					mode: this.plugin.settings.insertionMode,
+					mode: effectiveMode,
 					smartSpacing: this.plugin.settings.smartSpacing,
 					trailingSpace: this.plugin.settings.trailingSpace,
 				},
@@ -535,13 +583,16 @@ export class DictationController {
 				this.plugin.settings.embedAudioLink
 			);
 
-			if (conflict && finalText) {
+			if (conflict && finalText && !this.conflictNoticeShown) {
 				new Notice(
-					"Note was edited during dictation; transcript kept safely in sidebar.",
+					t("notice.dictationConflictLive"),
 					5000
 				);
-			} else if (!inserted && finalText && this.plugin.settings.insertionMode !== "manual") {
+			} else if (!inserted && finalText && effectiveMode !== "manual") {
 				new Notice(t("notice.noActiveEditor"), 3500);
+			} else if (inserted && effectiveMode === "live-cursor" && targetPath) {
+				const targetName = targetPath.split("/").pop() ?? targetPath;
+				new Notice(tWithParams("notice.dictationStoppedNote", { note: targetName }), 2500);
 			}
 
 			if (finalText) {
@@ -558,23 +609,30 @@ export class DictationController {
 				);
 			}
 
-			const previewUrl =
-				this.recordedChunks.length > 0
-					? this.createAudioPreviewUrl(encodePcmToWavBlob(this.recordedChunks, TINYASR_SAMPLE_RATE))
-					: null;
+			let previewUrl: string | null = null;
+			if (this.recordedChunks.length > 0) {
+				const previewBlob = this.audioClipStorage.exportWavBlob(this.recordedChunks);
+				if (previewBlob) previewUrl = this.audioClipStorage.createPreviewUrl(previewBlob);
+			}
 
+			this.sessionInsertionMode = null;
+			this.conflictNoticeShown = false;
 			this.patchSnapshot({
 				status: "idle",
 				statusDetail: finalText ? t("notice.dictationStopped") : t("dictate.status.idle"),
+				activeInsertionMode: null,
 				hasRecordedAudio: this.recordedChunks.length > 0,
 				audioPreviewUrl: previewUrl,
 				savedAudioVaultPath: savedClip ? savedClip.path : null,
 			});
 		} catch (error) {
+			this.sessionInsertionMode = null;
+			this.conflictNoticeShown = false;
 			const msg = error instanceof Error ? error.message : String(error);
 			this.patchSnapshot({
 				status: "error",
 				statusDetail: msg,
+				activeInsertionMode: null,
 				errorMessage: msg,
 			});
 		}
@@ -761,8 +819,7 @@ export class DictationController {
 	}
 
 	exportRecordedWavBlob(): Blob | null {
-		if (this.recordedChunks.length === 0) return null;
-		return encodePcmToWavBlob(this.recordedChunks, TINYASR_SAMPLE_RATE);
+		return this.audioClipStorage.exportWavBlob(this.recordedChunks);
 	}
 
 	async saveRecordedAudioToVault(): Promise<TFile | null> {
@@ -774,7 +831,10 @@ export class DictationController {
 				return existing;
 			}
 		}
-		const file = await this.saveRecordedClipToVault();
+		const file = await this.audioClipStorage.saveClipToVault(
+			this.recordedChunks,
+			this.plugin.settings.audioClipsFolder ?? "Voice Notes"
+		);
 		if (file) {
 			this.patchSnapshot({ savedAudioVaultPath: file.path });
 			new Notice(tWithParams("notice.audioSavedToVault", { path: file.path }));
@@ -798,49 +858,20 @@ export class DictationController {
 	 */
 	updateCommittedWord(index: number, nextText: string, expectedStart?: number): boolean {
 		const previousFullText = this.snapshot.fullText;
-		const current = [...this.snapshot.committedWords];
-		if (current.length === 0) return false;
-
-		let targetIndex = index;
-		const atIndex = current[index];
-		if (
-			expectedStart !== undefined &&
-			(!atIndex || Math.abs(atIndex.start - expectedStart) > 0.001)
-		) {
-			const matched = current.findIndex((w) => Math.abs(w.start - expectedStart) <= 0.001);
-			if (matched === -1) return false;
-			targetIndex = matched;
-		}
-		if (targetIndex < 0 || targetIndex >= current.length) return false;
-
-		const target = current[targetIndex]!;
-		const trimmed = nextText.trim();
-		if (!trimmed) {
-			current.splice(targetIndex, 1);
-		} else {
-			const split = trimmed.split(/\s+/).filter(Boolean);
-			const replacements: typeof current = split.map((word, offset) => ({
-				text: word,
-				start: target.start,
-				end: target.end,
-				...(offset === 0 && target.join ? { join: true } : {}),
-			}));
-			current.splice(targetIndex, 1, ...replacements);
-		}
-
-		const committedText = formatTinyAsrWords(current);
-		const fullText = formatTinyAsrWords([
-			...current,
-			...this.snapshot.openWords,
-			...this.snapshot.tailWords,
-		]);
+		const edited = applyWordEdit(
+			this.snapshot,
+			index,
+			nextText,
+			expectedStart
+		);
+		if (!edited) return false;
 
 		this.patchSnapshot({
-			committedWords: current,
-			fullText,
+			committedWords: edited.committedWords,
+			fullText: edited.fullText,
 		});
-		this.syncEditedTranscriptToEditor(committedText, fullText);
-		this.syncHistoryAfterEdit(previousFullText, fullText);
+		this.syncEditedTranscriptToEditor(edited.committedText, edited.fullText);
+		this.syncHistoryAfterEdit(previousFullText, edited.fullText);
 		return true;
 	}
 
@@ -850,33 +881,14 @@ export class DictationController {
 	 */
 	replaceTranscriptText(nextText: string, baseCommittedCount?: number): void {
 		const previousFullText = this.snapshot.fullText;
-		const current = this.snapshot.committedWords;
-		const hasNewTail =
-			typeof baseCommittedCount === "number" &&
-			baseCommittedCount >= 0 &&
-			current.length > baseCommittedCount;
-
-		const editedHead = rebuildWordTokensFromText(
-			nextText,
-			hasNewTail ? current.slice(0, baseCommittedCount) : current
-		);
-		const nextCommitted = hasNewTail
-			? [...editedHead, ...current.slice(baseCommittedCount)]
-			: editedHead;
-
-		const committedText = formatTinyAsrWords(nextCommitted);
-		const fullText = formatTinyAsrWords([
-			...nextCommitted,
-			...this.snapshot.openWords,
-			...this.snapshot.tailWords,
-		]);
+		const edited = applyTranscriptReplace(this.snapshot, nextText, baseCommittedCount);
 
 		this.patchSnapshot({
-			committedWords: nextCommitted,
-			fullText,
+			committedWords: edited.committedWords,
+			fullText: edited.fullText,
 		});
-		this.syncEditedTranscriptToEditor(committedText, fullText);
-		this.syncHistoryAfterEdit(previousFullText, fullText);
+		this.syncEditedTranscriptToEditor(edited.committedText, edited.fullText);
+		this.syncHistoryAfterEdit(previousFullText, edited.fullText);
 	}
 
 	private syncHistoryAfterEdit(previousText: string, nextText: string): void {
@@ -919,6 +931,8 @@ export class DictationController {
 
 	async dispose(): Promise<void> {
 		this.sessionActive = false;
+		this.sessionInsertionMode = null;
+		this.conflictNoticeShown = false;
 		this.cancelActiveDownload();
 		this.revokeAudioPreviewUrl();
 		this.wakeLock.destroy();
@@ -929,27 +943,11 @@ export class DictationController {
 	}
 
 	private createAudioPreviewUrl(blob: Blob): string | null {
-		this.revokeAudioPreviewUrl();
-		if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-			this.activePreviewObjectUrl = URL.createObjectURL(blob);
-			return this.activePreviewObjectUrl;
-		}
-		return null;
+		return this.audioClipStorage.createPreviewUrl(blob);
 	}
 
 	private revokeAudioPreviewUrl(): void {
-		if (
-			this.activePreviewObjectUrl &&
-			typeof URL !== "undefined" &&
-			typeof URL.revokeObjectURL === "function"
-		) {
-			try {
-				URL.revokeObjectURL(this.activePreviewObjectUrl);
-			} catch {
-				// Ignore revoke errors
-			}
-		}
-		this.activePreviewObjectUrl = null;
+		this.audioClipStorage.revokePreviewUrl();
 	}
 
 	private handleMicrophoneChunk(pcm16k: Float32Array, isAutoDetect: boolean): void {
@@ -986,42 +984,21 @@ export class DictationController {
 
 	private applyTinyAsrEvents(events: readonly TinyAsrEvent[]): void {
 		if (!events || events.length === 0) return;
-
-		let committed = [...this.snapshot.committedWords];
-		let open = [...this.snapshot.openWords];
-		let tail = [...this.snapshot.tailWords];
-		let committedChanged = false;
-
-		for (const ev of events) {
-			if (ev.type === "commit") {
-				committed.push(...ev.words);
-				open = [];
-				tail = [];
-				committedChanged = true;
-			} else if (ev.type === "replace") {
-				committed = [...ev.words];
-				open = [];
-				tail = [];
-				committedChanged = true;
-			} else if (ev.type === "partial") {
-				open = ev.open;
-				tail = ev.tail;
-			}
-		}
-
-		const committedText = formatTinyAsrWords(committed);
-		const partialText = formatTinyAsrWords([...open, ...tail]);
-		const fullText = formatTinyAsrWords([...committed, ...open, ...tail]);
+		const reduced = reduceTinyAsrEvents(this.snapshot, events);
 
 		this.patchSnapshot({
-			committedWords: committed,
-			openWords: open,
-			tailWords: tail,
-			fullText,
-			partialText,
+			committedWords: reduced.committedWords,
+			openWords: reduced.openWords,
+			tailWords: reduced.tailWords,
+			fullText: reduced.fullText,
+			partialText: reduced.partialText,
 		});
 
-		this.syncEditedTranscriptToEditor(committedText, fullText, committedChanged);
+		this.syncEditedTranscriptToEditor(
+			reduced.committedText,
+			reduced.fullText,
+			reduced.committedChanged
+		);
 	}
 
 	private syncEditedTranscriptToEditor(
@@ -1029,94 +1006,42 @@ export class DictationController {
 		fullText: string,
 		committedUpdated = true
 	): void {
-		const mode = this.plugin.settings.insertionMode;
+		const mode = this.getEffectiveInsertionMode();
+		if (mode === "manual") return;
+
+		const hadAnchor = this.editorService.hasActiveAnchor();
+		let applied = true;
 		if (mode === "live-cursor") {
-			this.editorService.updateLiveDraft(fullText, {
+			applied = this.editorService.updateLiveDraft(fullText, {
 				mode,
 				smartSpacing: this.plugin.settings.smartSpacing,
 				trailingSpace: this.plugin.settings.trailingSpace,
 			});
 		} else if (mode === "commit-only" && committedUpdated) {
-			this.editorService.updateLiveDraft(committedText, {
+			applied = this.editorService.updateLiveDraft(committedText, {
 				mode,
 				smartSpacing: this.plugin.settings.smartSpacing,
 				trailingSpace: this.plugin.settings.trailingSpace,
 			});
 		}
+
+		if (
+			hadAnchor &&
+			!applied &&
+			!this.editorService.hasActiveAnchor() &&
+			!this.conflictNoticeShown
+		) {
+			this.conflictNoticeShown = true;
+			new Notice(t("notice.dictationConflictLive"), 5000);
+		}
 	}
 
 	private async maybeStepLanguageDetection(): Promise<void> {
-		if (this.lidBusy || this.lidConfirmed || this.lidStep >= TINYLID_CHECKPOINTS.length) {
-			return;
-		}
-		const checkpoint = TINYLID_CHECKPOINTS[this.lidStep];
-		if (!checkpoint) return;
-		const [sec, minP] = checkpoint;
-
-		const allAudio = concatFloat32Arrays(this.recordedChunks);
-		const speech = extractSpeechFrames16k(allAudio);
-		if (speech.length < sec * TINYASR_SAMPLE_RATE) return;
-
-		this.lidBusy = true;
-		try {
-			const pred = await this.engine.predictLanguage(
-				speech.subarray(0, sec * TINYASR_SAMPLE_RATE)
-			);
-			this.lidStep++;
-			if (!pred) return;
-
-			const sure = pred.p >= minP && pred.lang !== "other";
-			const detection: LanguageDetectionResult = {
-				lang: pred.lang,
-				p: pred.p,
-				sure,
-				top: pred.top,
-			};
-			this.patchSnapshot({ detectedLanguage: detection });
-
-			if (!sure || !(pred.lang in LANGUAGE_TO_MODEL_FILE)) return;
-
-			if (pred.lang === this.sessionLang.split("-")[0]) {
-				this.lidConfirmed = true;
-				this.rememberLanguage(pred.lang);
-				return;
-			}
-
-			const targetModel = resolveModelForLanguage(pred.lang).file;
-			if (!this.installedModelsCache.has(targetModel)) {
-				return;
-			}
-
-			this.lidConfirmed = true;
-			this.rememberLanguage(pred.lang);
-			await this.switchSessionLanguage(pred.lang, targetModel);
-		} finally {
-			this.lidBusy = false;
-		}
+		await this.languageDetection.maybeStep();
 	}
 
 	private async runFinalLanguageCheck(): Promise<void> {
-		if (!this.installedModelsCache.has(TINYASR_LID_FILE)) return;
-		const allAudio = concatFloat32Arrays(this.recordedChunks);
-		const speech = extractSpeechFrames16k(allAudio);
-		const sec = speech.length / TINYASR_SAMPLE_RATE;
-		if (sec < 0.5 || sec > 30) return;
-
-		const pred = await this.engine.predictLanguage(speech);
-		if (!pred) return;
-
-		const sure = pred.p >= 0.6 && pred.lang !== "other";
-		const candidate = sure
-			? pred
-			: pred.top.find((item) => item.lang in LANGUAGE_TO_MODEL_FILE && item.p >= TINYLID_MOVE_THRESHOLD);
-
-		if (!candidate || !(candidate.lang in LANGUAGE_TO_MODEL_FILE)) return;
-		const targetModel = resolveModelForLanguage(candidate.lang).file;
-		if (!this.installedModelsCache.has(targetModel)) return;
-		if (candidate.lang === this.sessionLang.split("-")[0]) return;
-
-		this.rememberLanguage(candidate.lang);
-		await this.switchSessionLanguage(candidate.lang, targetModel, true);
+		await this.languageDetection.runFinalCheck();
 	}
 
 	private async switchSessionLanguage(
@@ -1193,37 +1118,30 @@ export class DictationController {
 	}
 
 	private async saveRecordedClipToVault(): Promise<TFile | null> {
-		try {
-			const cleanFolder = sanitizeVaultFolderPath(
-				this.plugin.settings.audioClipsFolder ?? "Voice Notes",
-				""
-			);
-			if (cleanFolder && !this.app.vault.getAbstractFileByPath(cleanFolder)) {
-				await this.app.vault.createFolder(cleanFolder);
-			}
-			const now = new Date();
-			const pad = (n: number) => String(n).padStart(2, "0");
-			const filename = `dictation-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}.wav`;
-			const filePath = normalizePath(cleanFolder ? `${cleanFolder}/${filename}` : filename);
-			const wavBuffer = encodePcmToWavBuffer(this.recordedChunks, TINYASR_SAMPLE_RATE);
-			return await this.app.vault.createBinary(filePath, wavBuffer);
-		} catch (error) {
-			console.warn("Failed to save WAV recording to vault:", error);
-			return null;
-		}
+		return await this.audioClipStorage.saveClipToVault(
+			this.recordedChunks,
+			this.plugin.settings.audioClipsFolder ?? "Voice Notes"
+		);
 	}
 
 	private getLastRememberedLanguage(): string {
-		const saved = this.plugin.settings.recentVariantByLang["__last"];
-		if (saved && (saved in LANGUAGE_TO_MODEL_FILE || TINYASR_MODELS.some((m) => m.langs.includes(saved)))) {
-			return saved;
-		}
-		return "en";
+		return this.languageDetection.getLastRememberedLanguage();
 	}
 
-	private rememberLanguage(lang: string): void {
-		this.plugin.settings.recentVariantByLang["__last"] = lang;
-		void this.plugin.saveSettings();
+	private get lidStep(): number {
+		return this.languageDetection.step;
+	}
+
+	private set lidStep(value: number) {
+		this.languageDetection.step = value;
+	}
+
+	private get lidConfirmed(): boolean {
+		return this.languageDetection.confirmed;
+	}
+
+	private set lidConfirmed(value: boolean) {
+		this.languageDetection.confirmed = value;
 	}
 
 	private patchSnapshot(patch: Partial<DictationSnapshot>): void {
