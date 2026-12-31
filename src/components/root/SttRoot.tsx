@@ -5,6 +5,7 @@ import type { DictationSnapshot, ModelDownloadProgress, SttTabState } from "@/ty
 import type { SttSidebarView } from "@/views/SttSidebarView";
 import { AudioFileSuggestModal } from "@/components/modal/AudioFileSuggestModal";
 import { FolderSuggestModal } from "@/components/modal/FolderSuggestModal";
+import { sanitizeVaultFolderPath } from "@/utils/path";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { NavigationBar } from "@/components/shared/NavigationBar";
 import { DictationView } from "@/components/stt/DictationView";
@@ -94,12 +95,16 @@ export function SttRoot({ view }: SttRootProps) {
 	};
 
 	const handleSetAudioClipsFolder = (folder: string) => {
-		const clean = folder.trim().replace(/^\/+|\/+$/g, "");
-		void controller
-			.updateSettings((s) => {
-				s.audioClipsFolder = clean;
-			})
-			.then(() => setSettingsVersion((v) => v + 1));
+		try {
+			const clean = sanitizeVaultFolderPath(folder, "");
+			void controller
+				.updateSettings((s) => {
+					s.audioClipsFolder = clean;
+				})
+				.then(() => setSettingsVersion((v) => v + 1));
+		} catch (error) {
+			new Notice(error instanceof Error ? error.message : String(error), 4000);
+		}
 	};
 
 	const handlePickAudioClipsFolder = () => {

@@ -43,6 +43,7 @@ import type {
 	TinyAsrEvent,
 } from "@/types";
 import { t, tWithParams } from "@/utils/i18n/i18n";
+import { sanitizeVaultFolderPath } from "@/utils/path";
 import { DictationHistoryService } from "./DictationHistoryService";
 import { WakeLockService } from "./WakeLockService";
 
@@ -1085,8 +1086,10 @@ export class DictationController {
 
 	private async saveRecordedClipToVault(): Promise<TFile | null> {
 		try {
-			const rawFolder = (this.plugin.settings.audioClipsFolder ?? "Voice Notes").trim();
-			const cleanFolder = rawFolder && rawFolder !== "/" ? normalizePath(rawFolder) : "";
+			const cleanFolder = sanitizeVaultFolderPath(
+				this.plugin.settings.audioClipsFolder ?? "Voice Notes",
+				""
+			);
 			if (cleanFolder && !this.app.vault.getAbstractFileByPath(cleanFolder)) {
 				await this.app.vault.createFolder(cleanFolder);
 			}

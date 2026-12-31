@@ -38,6 +38,14 @@ describe("E2E: Liber Speech-to-Text Plugin Lifecycle & UI", () => {
 		expect(plugin.settings.selectedModelFile).toBe("fr-de.tzf");
 		await plugin.settingTab.setControlValue("keepScreenAwake", false);
 		await plugin.settingTab.setControlValue("saveAudioClips", true);
+		await plugin.settingTab.setControlValue("audioClipsFolder", "Clips/Sub");
+		expect(plugin.settings.audioClipsFolder).toBe("Clips/Sub");
+		await plugin.settingTab.setControlValue("audioClipsFolder", "../escape");
+		expect(plugin.settings.audioClipsFolder).toBe("Clips/Sub");
+		await plugin.settingTab.setControlValue("modelsSubdir", "models-v2");
+		expect(plugin.settings.modelsSubdir).toBe("models-v2");
+		await plugin.settingTab.setControlValue("modelsSubdir", "../bad");
+		expect(plugin.settings.modelsSubdir).toBe("models-v2");
 		await plugin.settingTab.setControlValue("modelMirror", "custom");
 
 		await plugin.activateView();

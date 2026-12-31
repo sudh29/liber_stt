@@ -1,4 +1,5 @@
 import { App, normalizePath, TFile } from "obsidian";
+import { sanitizeVaultFolderPath } from "@/utils/path";
 
 /**
  * Pure helper to append a bullet entry under a target heading in a Markdown note,
@@ -60,7 +61,8 @@ export class DailyNoteExportService {
 			};
 		};
 		const dailyPlugin = appAny.internalPlugins?.getPluginById?.("daily-notes");
-		const folder = dailyPlugin?.instance?.options?.folder?.trim() ?? "";
+		const rawFolder = dailyPlugin?.instance?.options?.folder?.trim() ?? "";
+		const folder = sanitizeVaultFolderPath(rawFolder, "");
 		return normalizePath(folder ? `${folder}/${dateStr}.md` : `${dateStr}.md`);
 	}
 
