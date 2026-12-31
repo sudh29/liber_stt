@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { App, MarkdownView, MockEditor, TFile } from "obsidian";
 import { EditorIntegrationService } from "./EditorIntegrationService";
-import { formatInsertionSpan, formatTinyAsrWords } from "./TranscriptFormatter";
+import { formatInsertionSpan, formatTinyAsrWords, rebuildWordTokensFromText } from "./TranscriptFormatter";
 
 describe("TranscriptFormatter & EditorIntegrationService", () => {
 	it("formats TinyASR words respecting join flags and tinypar paragraph tokens", () => {
@@ -13,6 +13,27 @@ describe("TranscriptFormatter & EditorIntegrationService", () => {
 			{ text: "好", start: 1.1, end: 1.2, join: true },
 		]);
 		expect(formatted).toBe("Hello world.\n\n你好");
+		expect(formatTinyAsrWords([{ text: "", start: 0, end: 0 }])).toBe("");
+		expect(formatInsertionSpan("   ", "a", "b", { smartSpacing: true, trailingSpace: true })).toBe("");
+		expect(rebuildWordTokensFromText("alpha beta\n\ngamma")).toEqual([
+			{ text: "alpha", start: 0, end: 0 },
+			{ text: "beta", start: 0, end: 0 },
+			{ text: "\n\n", start: 0, end: 0 },
+			{ text: "gamma", start: 0, end: 0 },
+		]);
+		const preserved = rebuildWordTokensFromText("Hello brave world.", [
+			{ text: "Hello", start: 0.1, end: 0.4 },
+			{ text: "old", start: 0.4, end: 0.7 },
+			{ text: "world.", start: 0.8, end: 1.2 },
+		]);
+		expect(preserved[0]?.start).toBeCloseTo(0.1, 3);
+		expect(preserved[2]?.start).toBeCloseTo(0.8, 3);
+		expect(
+			rebuildWordTokensFromText("Hello\n\n", [
+				{ text: "Hello", start: 0.1, end: 0.4 },
+			])[0]?.start
+		).toBeCloseTo(0.1, 3);
+		expect(rebuildWordTokensFromText("")).toEqual([]);
 	});
 
 	it("applies smart spacing without breaking punctuation", () => {
@@ -116,6 +137,74 @@ describe("TranscriptFormatter & EditorIntegrationService", () => {
 
 		await service.appendToFile(created, "Line two");
 		expect(await app.vault.read(created)).toBe("Line one\n\nLine two\n");
+		await service.appendToFile(created, "   ");
+
+		// Duplicate timestamp note path adds numeric suffix; appendToFile falls back when vault.process absent
+		const second = await service.createNoteFromTranscript("Second", "Voice");
+		expect(second.path).not.toBe(created.path);
+		const origProcess = app.vault.process;
+		(app.vault as unknown as { process?: unknown }).process = undefined;
+		await service.appendToFile(second, "Line three");
+		expect(await app.vault.read(second)).toBe("Second\n\nLine three\n");
+		(app.vault as unknown as { process?: unknown }).process = origProcess;
+
+		// Finalize with saved audio embed & filePath-changed conflict protection
+		const note = new TFile("AudioNote.md");
+		const editor = new MockEditor("Log:", 4);
+		const mdView = new MarkdownView(note, editor as any);
+		app.workspace.setActiveView(mdView);
+		service.captureSessionAnchor();
+		const clip = new TFile("Voice Notes/dict.wav");
+		const embedded = await service.finalizeSessionAnchor(
+			"Recorded note",
+			{ mode: "live-cursor", smartSpacing: true, trailingSpace: false },
+			clip as any,
+			true
+		);
+		expect(embedded).toEqual({ inserted: true, conflict: false });
+		expect(editor.getValue()).toContain("![[Voice Notes/dict.wav]]");
+
+		// Manual mode / no-anchor finalize safely no-ops
+		expect(
+			await service.finalizeSessionAnchor("ignored", {
+				mode: "manual",
+				smartSpacing: true,
+				trailingSpace: false,
+			})
+		).toEqual({ inserted: false, conflict: false });
+		expect(
+			await service.finalizeSessionAnchor("no anchor", {
+				mode: "live-cursor",
+				smartSpacing: true,
+				trailingSpace: false,
+			})
+		).toEqual({ inserted: false, conflict: false });
+
+		// File swap during active dictation triggers conflict guard
+		service.captureSessionAnchor();
+		mdView.file = new TFile("Other.md") as any;
+		expect(
+			service.updateLiveDraft("should abort", {
+				mode: "live-cursor",
+				smartSpacing: true,
+				trailingSpace: false,
+			})
+		).toBe(false);
+		expect(
+			await service.finalizeSessionAnchor("should abort", {
+				mode: "live-cursor",
+				smartSpacing: true,
+				trailingSpace: false,
+			})
+		).toEqual({ inserted: false, conflict: true });
+
+		// Empty insert returns false
+		expect(
+			service.insertAtCurrentCursor("   ", {
+				smartSpacing: true,
+				trailingSpace: false,
+			})
+		).toBe(false);
 	});
 
 	it("handles manual mode, rememberActiveMarkdownView, and cursor insertion when no active view", () => {

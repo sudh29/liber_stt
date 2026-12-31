@@ -6,13 +6,13 @@
 	flex-direction: column;
 	gap: clamp(6px, 1.1dvh, 11px);
 	padding: clamp(6px, 1dvh, 10px) clamp(10px, 2.5cqi, 14px)
-		max(28px, calc(14px + env(safe-area-inset-bottom, 0px)));
+		max(42px, calc(28px + env(safe-area-inset-bottom, 0px)));
 	min-height: 0;
 	box-sizing: border-box;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	scrollbar-gutter: stable;
-	scroll-padding-bottom: max(36px, calc(18px + env(safe-area-inset-bottom, 0px)));
+	scroll-padding-bottom: max(48px, calc(32px + env(safe-area-inset-bottom, 0px)));
 }
 
 /* Top compact bar combining Language, Mic, Insertion mode & Vault Audio Storage */

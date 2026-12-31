@@ -216,6 +216,12 @@ export function SttRoot({ view }: SttRootProps) {
 							onCreateNote={() => {
 								void controller.createNoteFromCurrentTranscript();
 							}}
+							onEditWord={(idx, nextText, expectedStart) => {
+								controller.updateCommittedWord(idx, nextText, expectedStart);
+							}}
+							onUpdateTranscriptText={(nextText, baseCount) => {
+								controller.replaceTranscriptText(nextText, baseCount);
+							}}
 							onSaveToVault={() => {
 								void controller.saveRecordedAudioToVault();
 							}}
@@ -251,6 +257,12 @@ export function SttRoot({ view }: SttRootProps) {
 								} else {
 									void controller.createNoteFromCurrentTranscript();
 								}
+							}}
+							onEditWord={(idx, nextText, expectedStart) => {
+								controller.updateCommittedWord(idx, nextText, expectedStart);
+							}}
+							onUpdateTranscriptText={(nextText) => {
+								controller.replaceTranscriptText(nextText);
 							}}
 							onClearHistory={() => {
 								void controller.historyService

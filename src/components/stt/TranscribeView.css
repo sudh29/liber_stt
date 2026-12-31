@@ -78,8 +78,19 @@
 }
 
 .liber-voice .liber-voice-result-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
 	font-size: 12px;
 	color: var(--text-muted);
+}
+
+.liber-voice .liber-voice-header-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
 }
 
 .liber-voice .liber-voice-result-text {

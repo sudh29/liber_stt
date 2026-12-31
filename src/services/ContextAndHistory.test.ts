@@ -29,6 +29,11 @@ describe("ContextBiasService, DictationHistoryService & WakeLockService", () => 
 			score: 1.5,
 		});
 
+		const emptyFile = new TFile("   .md");
+		app.workspace.setActiveView(new MarkdownView(emptyFile, new MockEditor("") as any));
+		app.metadataCache.getFileCache = () => ({ headings: [] });
+		expect(svc.getActiveNoteContext(true)).toBeUndefined();
+
 		app.workspace.setActiveView(null);
 		expect(svc.getActiveNoteContext(true)).toBeUndefined();
 	});
@@ -54,7 +59,19 @@ describe("ContextBiasService, DictationHistoryService & WakeLockService", () => 
 		);
 
 		expect(third.map((e) => e.text)).toEqual(["Third", "Second"]);
+
+		// Update latest entry text only when it matches previous text
+		const renamed = await history.updateLatestEntryText("Third", "Third (edited)");
+		expect(renamed[0]?.text).toBe("Third (edited)");
+		const unchanged = await history.updateLatestEntryText("Mismatch", "Ignored");
+		expect(unchanged[0]?.text).toBe("Third (edited)");
+		await history.updateLatestEntryText("", "Ignored");
+
 		await history.clearHistory();
+		expect(await history.loadHistory()).toEqual([]);
+
+		// Corrupted JSON falls back cleanly to empty array
+		await app.vault.adapter.write(".obsidian/plugins/liber-voice/history.json", "{bad json");
 		expect(await history.loadHistory()).toEqual([]);
 	});
 

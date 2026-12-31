@@ -7,6 +7,7 @@ import {
 	TINYASR_LID_FILE,
 	TINYASR_VAD_FILE,
 } from "@/constants";
+import { formatTinyAsrWords } from "@/editor";
 import type {
 	DictationSnapshot,
 	ModelDownloadProgress,
@@ -41,6 +42,8 @@ export interface DictationViewProps {
 	onInsertAtCursor: () => void;
 	onAppendDailyNote: () => void;
 	onCreateNote: () => void;
+	onEditWord?: (index: number, nextText: string, expectedStart?: number) => void;
+	onUpdateTranscriptText?: (nextText: string, baseCommittedCount?: number) => void;
 	onSaveToVault?: () => void;
 	onSaveWav: () => void;
 	onDiscardAudio?: () => void;
@@ -77,6 +80,8 @@ export function DictationView({
 	onInsertAtCursor,
 	onAppendDailyNote,
 	onCreateNote,
+	onEditWord,
+	onUpdateTranscriptText,
 	onSaveToVault,
 	onSaveWav,
 	onDiscardAudio,
@@ -92,6 +97,9 @@ export function DictationView({
 	const [activeTimeSec, setActiveTimeSec] = React.useState<number | null>(null);
 	const [editingFolder, setEditingFolder] = React.useState(false);
 	const [folderDraft, setFolderDraft] = React.useState(settings.audioClipsFolder);
+	const [isEditingTranscript, setIsEditingTranscript] = React.useState(false);
+	const [transcriptDraft, setTranscriptDraft] = React.useState("");
+	const [editBaseCount, setEditBaseCount] = React.useState<number | undefined>(undefined);
 
 	const languageOptions = React.useMemo(() => getAllKnownLanguageOptions(), []);
 	const isListening = snapshot.status === "listening" || snapshot.status === "starting";
@@ -120,10 +128,16 @@ export function DictationView({
 
 	React.useEffect(() => {
 		const el = scrollRef.current;
-		if (el && isListening) {
+		if (el && isListening && !isEditingTranscript) {
 			el.scrollTop = el.scrollHeight;
 		}
-	}, [snapshot.fullText, isListening]);
+	}, [snapshot.fullText, isListening, isEditingTranscript]);
+
+	React.useEffect(() => {
+		if (!snapshot.fullText && snapshot.committedWords.length === 0) {
+			setIsEditingTranscript(false);
+		}
+	}, [snapshot.fullText, snapshot.committedWords.length]);
 
 	React.useEffect(() => {
 		if (!snapshot.audioPreviewUrl) {
@@ -171,6 +185,25 @@ export function DictationView({
 	const commitFolderDraft = () => {
 		onSetAudioClipsFolder?.(folderDraft);
 		setEditingFolder(false);
+	};
+
+	const canEditTranscript =
+		Boolean(onUpdateTranscriptText) &&
+		(snapshot.committedWords.length > 0 || snapshot.fullText.trim().length > 0);
+
+	const startTranscriptEdit = () => {
+		const baseText =
+			snapshot.committedWords.length > 0
+				? formatTinyAsrWords(snapshot.committedWords)
+				: snapshot.fullText;
+		setEditBaseCount(snapshot.committedWords.length);
+		setTranscriptDraft(baseText);
+		setIsEditingTranscript(true);
+	};
+
+	const commitTranscriptEdit = () => {
+		onUpdateTranscriptText?.(transcriptDraft, editBaseCount);
+		setIsEditingTranscript(false);
 	};
 
 	return (
@@ -363,19 +396,74 @@ export function DictationView({
 								{Math.round(snapshot.detectedLanguage.p * 100)}%
 							</span>
 						) : null}
+						{canEditTranscript ? (
+							isEditingTranscript ? (
+								<>
+									<button
+										type="button"
+										className="liber-voice-transcript-edit-btn"
+										onClick={() => setIsEditingTranscript(false)}
+									>
+										{t("common.cancel")}
+									</button>
+									<button
+										type="button"
+										className="liber-voice-transcript-edit-btn is-active"
+										aria-label="Save transcript edits"
+										onClick={commitTranscriptEdit}
+									>
+										Done
+									</button>
+								</>
+							) : (
+								<button
+									type="button"
+									className="liber-voice-transcript-edit-btn"
+									aria-label="Edit transcript"
+									onClick={startTranscriptEdit}
+								>
+									Edit
+								</button>
+							)
+						) : null}
 						<span className="liber-voice-timer">{formatDuration(snapshot.durationSec)}</span>
 					</span>
 				</div>
 
 				<div ref={scrollRef} className="liber-voice-transcript-body">
-					<TimestampedTranscript
-						committedWords={snapshot.committedWords}
-						partialText={snapshot.partialText}
-						audioPreviewUrl={snapshot.audioPreviewUrl}
-						placeholder={t("dictate.placeholder")}
-						onSeekWord={handleSeekWord}
-						activeTimeSec={activeTimeSec}
-					/>
+					{isEditingTranscript ? (
+						<div className="liber-voice-transcript-editor-wrap">
+							<textarea
+								className="liber-voice-transcript-editor"
+								aria-label="Edit transcript text"
+								value={transcriptDraft}
+								onChange={(e) => setTranscriptDraft(e.target.value)}
+								onKeyDown={(e) => {
+									if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+										e.preventDefault();
+										commitTranscriptEdit();
+									} else if (e.key === "Escape") {
+										e.preventDefault();
+										setIsEditingTranscript(false);
+									}
+								}}
+								autoFocus
+							/>
+							{snapshot.partialText ? (
+								<div className="liber-voice-partial-text">{snapshot.partialText}</div>
+							) : null}
+						</div>
+					) : (
+						<TimestampedTranscript
+							committedWords={snapshot.committedWords}
+							partialText={snapshot.partialText}
+							audioPreviewUrl={snapshot.audioPreviewUrl}
+							placeholder={t("dictate.placeholder")}
+							onSeekWord={handleSeekWord}
+							onEditWord={onEditWord}
+							activeTimeSec={activeTimeSec}
+						/>
+					)}
 				</div>
 			</div>
 

@@ -74,5 +74,19 @@ describe("DailyNoteExportService", () => {
 		expect(secondContent).toContain("Morning standup summary.");
 		expect(secondContent).toContain("Follow-up item.");
 		expect(secondContent).toContain("Recordings/clip.wav");
+
+		// Empty transcript throws clearly
+		await expect(service.appendTranscript("   ", "## Voice notes", { date })).rejects.toThrow(/empty/i);
+
+		// Fallback when vault.process is unavailable
+		const origProcess = app.vault.process;
+		(app.vault as unknown as { process?: unknown }).process = undefined;
+		await service.appendTranscript("Fallback entry.", "## Voice notes", { date });
+		expect(await app.vault.read(updated)).toContain("Fallback entry.");
+		(app.vault as unknown as { process?: unknown }).process = origProcess;
+
+		// Blank entry & heading without '#'
+		expect(appendTranscriptUnderHeading("Existing", "Notes", "   ")).toBe("Existing");
+		expect(appendTranscriptUnderHeading("Body\n\nVoice\n\n## Next", "Voice", "- Item")).toContain("- Item");
 	});
 });

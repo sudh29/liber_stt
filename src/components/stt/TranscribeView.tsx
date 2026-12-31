@@ -1,5 +1,6 @@
 import React from "react";
 import { formatLanguageDisplayName } from "@/constants";
+import { formatTinyAsrWords } from "@/editor";
 import type { DictationHistoryEntry, DictationSnapshot } from "@/types";
 import { t } from "@/utils/i18n/i18n";
 import { copyTextToClipboard } from "@/utils/ui/clipboard";
@@ -15,6 +16,8 @@ export interface TranscribeViewProps {
 	onInsertAtCursor: (text?: string) => void;
 	onAppendDailyNote: (text?: string) => void;
 	onCreateNote: (text?: string) => void;
+	onEditWord?: (index: number, nextText: string, expectedStart?: number) => void;
+	onUpdateTranscriptText?: (nextText: string) => void;
 	onClearHistory: () => void;
 }
 
@@ -26,13 +29,23 @@ export function TranscribeView({
 	onInsertAtCursor,
 	onAppendDailyNote,
 	onCreateNote,
+	onEditWord,
+	onUpdateTranscriptText,
 	onClearHistory,
 }: TranscribeViewProps) {
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 	const audioRef = React.useRef<HTMLAudioElement>(null);
 	const [isDragOver, setIsDragOver] = React.useState(false);
 	const [activeTimeSec, setActiveTimeSec] = React.useState<number | null>(null);
+	const [isEditingResult, setIsEditingResult] = React.useState(false);
+	const [resultDraft, setResultDraft] = React.useState("");
 	const isBusy = snapshot.status === "transcribing-file" || snapshot.status === "listening";
+
+	React.useEffect(() => {
+		if (!snapshot.fullText && snapshot.committedWords.length === 0) {
+			setIsEditingResult(false);
+		}
+	}, [snapshot.fullText, snapshot.committedWords.length]);
 
 	const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
 		e.preventDefault();
@@ -111,6 +124,48 @@ export function TranscribeView({
 				<div className="liber-voice-result-card">
 					<div className="liber-voice-result-meta">
 						<span>{snapshot.statusDetail}</span>
+						{onUpdateTranscriptText ? (
+							<span className="liber-voice-header-meta">
+								{isEditingResult ? (
+									<>
+										<button
+											type="button"
+											className="liber-voice-transcript-edit-btn"
+											onClick={() => setIsEditingResult(false)}
+										>
+											{t("common.cancel")}
+										</button>
+										<button
+											type="button"
+											className="liber-voice-transcript-edit-btn is-active"
+											aria-label="Save transcript edits"
+											onClick={() => {
+												onUpdateTranscriptText(resultDraft);
+												setIsEditingResult(false);
+											}}
+										>
+											Done
+										</button>
+									</>
+								) : (
+									<button
+										type="button"
+										className="liber-voice-transcript-edit-btn"
+										aria-label="Edit transcript"
+										onClick={() => {
+											setResultDraft(
+												snapshot.committedWords.length > 0
+													? formatTinyAsrWords(snapshot.committedWords)
+													: snapshot.fullText
+											);
+											setIsEditingResult(true);
+										}}
+									>
+										Edit
+									</button>
+								)}
+							</span>
+						) : null}
 					</div>
 					{snapshot.audioPreviewUrl ? (
 						<AudioPlayerBar
@@ -122,14 +177,35 @@ export function TranscribeView({
 						/>
 					) : null}
 					<div className="liber-voice-result-text">
-						<TimestampedTranscript
-							committedWords={snapshot.committedWords}
-							partialText={snapshot.partialText}
-							audioPreviewUrl={snapshot.audioPreviewUrl}
-							placeholder=""
-							onSeekWord={handleSeekWord}
-							activeTimeSec={activeTimeSec}
-						/>
+						{isEditingResult ? (
+							<textarea
+								className="liber-voice-transcript-editor"
+								aria-label="Edit transcript text"
+								value={resultDraft}
+								onChange={(e) => setResultDraft(e.target.value)}
+								onKeyDown={(e) => {
+									if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+										e.preventDefault();
+										onUpdateTranscriptText?.(resultDraft);
+										setIsEditingResult(false);
+									} else if (e.key === "Escape") {
+										e.preventDefault();
+										setIsEditingResult(false);
+									}
+								}}
+								autoFocus
+							/>
+						) : (
+							<TimestampedTranscript
+								committedWords={snapshot.committedWords}
+								partialText={snapshot.partialText}
+								audioPreviewUrl={snapshot.audioPreviewUrl}
+								placeholder=""
+								onSeekWord={handleSeekWord}
+								onEditWord={onEditWord}
+								activeTimeSec={activeTimeSec}
+							/>
+						)}
 					</div>
 					<div className="liber-voice-result-actions">
 						<button type="button" className="mod-cta" onClick={() => onInsertAtCursor()}>
