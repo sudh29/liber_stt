@@ -1,0 +1,69 @@
+/* ========== Navigation Bar - Isolated from Obsidian Core Mobile Drawer CSS ========== */
+
+body.is-phone .workspace-drawer .workspace-drawer-inner .liber-stt .liber-stt-nav-buttons,
+body .workspace-drawer .liber-stt .liber-stt-nav-buttons,
+body .liber-stt .liber-stt-nav-buttons,
+.liber-stt .liber-stt-nav-buttons {
+	position: static;
+	inset: auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	max-width: 360px;
+	margin: 0 auto;
+	padding: 2px 4px;
+	box-sizing: border-box;
+	z-index: 5;
+}
+
+.liber-stt .liber-stt-nav-icon-wrapper {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.liber-stt .liber-stt-nav-button.clickable-icon {
+	color: var(--text-muted);
+	border-radius: var(--radius-m, 8px);
+	min-width: 32px;
+	min-height: 32px;
+	padding: 6px;
+	transition: color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.liber-stt .liber-stt-nav-button.clickable-icon:hover {
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+}
+
+.liber-stt .liber-stt-nav-button.clickable-icon:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.liber-stt .liber-stt-nav-button.clickable-icon.active {
+	color: var(--interactive-accent);
+	background: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.15);
+}
+
+.liber-stt .liber-stt-nav-badge {
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--text-warning, #e5a00d);
+	border: 1px solid var(--background-primary);
+	pointer-events: none;
+}
+
+@media (pointer: coarse) {
+	.liber-stt .liber-stt-nav-button.clickable-icon {
+		min-width: 44px;
+		min-height: 44px;
+		padding: 10px;
+	}
+}

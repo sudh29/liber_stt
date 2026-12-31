@@ -1,0 +1,11 @@
+{
+	"id": "liber-stt",
+	"name": "Liber Speech-to-Text",
+	"version": "1.0.0",
+	"minAppVersion": "1.13.4",
+	"description": "Cross-platform on-device speech-to-text dictation and audio transcription powered by Telegram TinyASR.",
+	"author": "Liber Primus",
+	"authorUrl": "https://github.com/sudh29",
+	"fundingUrl": "https://github.com/sponsors/sudh29",
+	"isDesktopOnly": false
+}

@@ -1,0 +1,71 @@
+{
+	"name": "liber-stt",
+	"version": "1.0.0",
+	"description": "Liber Speech-to-Text for Obsidian. Cross-platform on-device voice dictation and audio transcription powered by Telegram TinyASR.",
+	"main": "main.js",
+	"type": "module",
+	"author": "Sudhanshu Chaudhary",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/sudh29/liber_stt.git"
+	},
+	"scripts": {
+		"dev": "node scripts/deploy.mjs dev && node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && node scripts/deploy.mjs build && node scripts/check-bundle-size.mjs",
+		"audit:bundle": "node scripts/check-bundle-size.mjs",
+		"test": "vp test run",
+		"test:watch": "vp test",
+		"test:coverage": "vp test run --coverage",
+		"version": "node version-bump.mjs && git add package.json manifest.json versions.json",
+		"lint": "vp lint . && eslint .",
+		"lint:eslint": "eslint .",
+		"prepare": "vp config"
+	},
+	"keywords": [
+		"Speech-to-Text",
+		"Dictation",
+		"Voice",
+		"TinyASR",
+		"Obsidian Plugin",
+		"Offline ASR"
+	],
+	"license": "MIT",
+	"devDependencies": {
+		"@eslint/js": "^9.39.5",
+		"@testing-library/react": "^16.3.3",
+		"@testing-library/user-event": "^14.6.8",
+		"@types/node": "^22.15.17",
+		"@types/react": "^18.2.0",
+		"@types/react-dom": "^18.2.0",
+		"@typescript-eslint/utils": "^8.54.0",
+		"@vitejs/plugin-react": "^6.1.2",
+		"@vitest/coverage-v8": "5.0.5",
+		"esbuild": "^0.28.2",
+		"eslint": "^9.39.5",
+		"eslint-plugin-obsidianmd": "^0.4.0",
+		"globals": "^17.6.0",
+		"happy-dom": "^21.0.4",
+		"oxc-transform-react": "^0.152.0",
+		"react": "^18.3.1",
+		"react-dom": "^18.3.1",
+		"typescript": "^5.8.3",
+		"typescript-eslint": "^8.72.0",
+		"vite-plus": "1.4.0",
+		"vitest": "5.0.5"
+	},
+	"dependencies": {
+		"fflate": "^0.8.2",
+		"obsidian": "latest"
+	},
+	"overrides": {
+		"moment": "^2.31.0",
+		"brace-expansion": "^2.1.7",
+		"fast-uri": "^3.1.8",
+		"js-yaml": "^5.5.0",
+		"vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+		"vitest": "5.0.5"
+	},
+	"allowScripts": {
+		"esbuild": true
+	}
+}
