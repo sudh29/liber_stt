@@ -82,6 +82,7 @@ export class AudioCaptureAdapter {
 	private resampler: StreamingResampler16k | null = null;
 	private callbacks: AudioCaptureCallbacks | null = null;
 	private active = false;
+	private paused = false;
 	private trackEndedListeners: Array<() => void> = [];
 
 	// Silent-input auto-recovery tracking
@@ -113,6 +114,33 @@ export class AudioCaptureAdapter {
 		return this.active;
 	}
 
+	isPaused(): boolean {
+		return this.active && this.paused;
+	}
+
+	/** Suspends audio processing without ending the stream or flushing the current session. */
+	async pause(): Promise<void> {
+		if (!this.active || this.paused) return;
+		this.paused = true;
+		try {
+			if (this.audioContext?.state === "running") {
+				await this.audioContext.suspend();
+			}
+		} catch (error) {
+			this.paused = false;
+			throw error;
+		}
+	}
+
+	/** Resumes the existing audio graph so dictation continues in the same engine session. */
+	async resume(): Promise<void> {
+		if (!this.active || !this.paused) return;
+		if (this.audioContext?.state === "suspended") {
+			await this.audioContext.resume();
+		}
+		this.paused = false;
+	}
+
 	/**
 	 * Starts microphone capture immediately from a user gesture.
 	 * Preserves synchronous AudioContext creation & getUserMedia invocation for iPadOS/iOS WKWebView.
@@ -136,6 +164,7 @@ export class AudioCaptureAdapter {
 		}
 
 		this.callbacks = callbacks;
+		this.paused = false;
 		this.currentOptions = options;
 		this.heardSamples = 0;
 		this.maxPeakSeen = 0;
@@ -167,6 +196,7 @@ export class AudioCaptureAdapter {
 	async stop(): Promise<void> {
 		const wasActive = this.active;
 		this.active = false;
+		this.paused = false;
 
 		if (wasActive && this.resampler && this.callbacks) {
 			const tail = this.resampler.flush();
@@ -296,6 +326,7 @@ export class AudioCaptureAdapter {
 	}
 
 	private handlePcm16kChunk(chunk: Float32Array): void {
+		if (!this.active || this.paused) return;
 		const meter = computeAudioMeter(chunk);
 		this.maxPeakSeen = Math.max(this.maxPeakSeen, meter.peak);
 		this.heardSamples += chunk.length;

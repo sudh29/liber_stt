@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
-import { App, TFile, TFolder } from "obsidian";
-import { AudioFileSuggestModal } from "./AudioFileSuggestModal";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "obsidian";
+import { VaultAudioPathModal } from "./VaultAudioPathModal";
 import { ConfirmModal } from "./ConfirmModal";
 import { FolderSuggestModal } from "./FolderSuggestModal";
 
@@ -47,47 +47,36 @@ describe("Modals", () => {
 		await expect(closePromise).resolves.toBe(false);
 	});
 
-	it("AudioFileSuggestModal filters supported media files sorted by mtime and resolves choice or null", async () => {
+	it("VaultAudioPathModal resolves a specifically entered supported path without enumerating files", async () => {
 		const app = new App();
-		const noteFile = await app.vault.create("Notes/meeting.md", "# Note");
-		const imgFile = await app.vault.createBinary("Assets/pic.png", new Uint8Array([1, 2]).buffer);
-		const olderAudio = await app.vault.createBinary("Audio/older.wav", new Uint8Array([1, 2]).buffer);
-		const newerAudio = await app.vault.createBinary("Audio/newer.m4a", new Uint8Array([1, 2]).buffer);
-		(noteFile as TFile).stat.mtime = 5000;
-		(imgFile as TFile).stat.mtime = 6000;
-		(olderAudio as TFile).stat.mtime = 1000;
-		(newerAudio as TFile).stat.mtime = 4000;
+		const audioFile = await app.vault.createBinary("Audio/clip.wav", new Uint8Array([1, 2]).buffer);
+		const getFiles = vi.spyOn(app.vault, "getFiles");
 
-		const modal = new AudioFileSuggestModal(app as any);
-		const items = modal.getItems();
-		expect(items.map((f) => f.path)).toEqual(["Audio/newer.m4a", "Audio/older.wav"]);
-		expect(modal.getItemText(items[0]!)).toBe("Audio/newer.m4a");
-
+		const modal = new VaultAudioPathModal(app as any);
 		const pickPromise = modal.prompt();
-		modal.onChooseItem(items[0]!);
-		await expect(pickPromise).resolves.toBe(items[0]);
+		const pathInput = modal.contentEl.querySelector("input");
+		expect(pathInput).toBeTruthy();
+		pathInput!.value = "Audio/clip.wav";
+		modal.contentEl.querySelector("button")?.dispatchEvent(new Event("click"));
+		await expect(pickPromise).resolves.toBe(audioFile);
+		expect(getFiles).not.toHaveBeenCalled();
 
-		const cancelModal = new AudioFileSuggestModal(app as any);
+		const cancelModal = new VaultAudioPathModal(app as any);
 		const cancelPromise = cancelModal.prompt();
 		cancelModal.close();
 		await expect(cancelPromise).resolves.toBeNull();
 	});
 
-	it("FolderSuggestModal enumerates vault folders with root fallback and resolves choice or null", async () => {
+	it("FolderSuggestModal uses explicit folder suggestions and resolves choice or null", async () => {
 		const app = new App();
-		(app.vault as unknown as { getAllLoadedFiles: () => TFolder[] }).getAllLoadedFiles = () => [
-			new TFolder("Daily"),
-			new TFolder("Projects/Audio"),
-		];
 
-		const modal = new FolderSuggestModal(app as any, ["Voice Notes"]);
+		const modal = new FolderSuggestModal(app as any, ["Voice Notes", "Projects/Audio"]);
 		const items = modal.getItems();
 		expect(items).toContain("");
-		expect(items).toContain("Daily");
 		expect(items).toContain("Projects/Audio");
 		expect(items).toContain("Voice Notes");
 		expect(modal.getItemText("")).toBe("Vault root (/)");
-		expect(modal.getItemText("Daily")).toBe("Daily/");
+		expect(modal.getItemText("Projects/Audio")).toBe("Projects/Audio/");
 
 		const pickPromise = modal.prompt();
 		modal.onChooseItem("Projects/Audio");

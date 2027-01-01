@@ -1,7 +1,7 @@
-import { App, FuzzySuggestModal, TFolder } from "obsidian";
+import { App, FuzzySuggestModal } from "obsidian";
 
 /**
- * Fuzzy picker modal to choose a destination vault folder for saved WAV recordings.
+ * Fuzzy picker modal for common/configured destinations; custom paths are entered separately.
  */
 export class FolderSuggestModal extends FuzzySuggestModal<string> {
 	private resolver: ((folderPath: string | null) => void) | null = null;
@@ -20,11 +20,6 @@ export class FolderSuggestModal extends FuzzySuggestModal<string> {
 		for (const candidate of this.extraOptions) {
 			const clean = candidate.trim().replace(/^\/+|\/+$/g, "");
 			if (clean) seen.add(clean);
-		}
-		for (const f of this.app.vault.getAllLoadedFiles?.() ?? []) {
-			if (f instanceof TFolder && f.path && f.path !== "/") {
-				seen.add(f.path);
-			}
 		}
 		const folders = Array.from(seen).filter((p) => p !== "").sort((a, b) => a.localeCompare(b));
 		return ["", ...folders];

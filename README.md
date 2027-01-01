@@ -89,6 +89,7 @@
 > See [CHANGELOG.md](CHANGELOG.md) for full release history (latest: **v1.5.5**).
 
 - **Separate Dictation Targets**: Choose `Dictate directly in active note` (live cursor streaming, side panel closed), `Dictate in side panel` (safe preview without editing the note), or `Toggle voice dictation` (uses your saved default mode)—without overwriting saved settings.
+- **Pause and Resume**: Pause microphone processing without ending the current TinyASR session, resume the same recording, or stop to finalize it before starting a new recording.
 - **100% On-Device TinyASR WASM (ABI v10)**: Inlined single-threaded `tinyasr.wasm` (SIMD128) and `tinyasr-relaxed.wasm` (Relaxed SIMD) with zero `SharedArrayBuffer` / COOP/COEP dependencies.
 - **3-Tier Cross-Platform Audio Capture**: Preserves synchronous iPadOS/iOS `WKWebView` user-gesture chains and falls back cleanly across `AudioWorklet` (Blob URL), `AudioWorklet` (Base64 Data URI), and `ScriptProcessorNode`, with 16 kHz anti-aliased resampling and silent-mic auto-fallback.
 - **Inline Word & Transcript Editing**: Click any committed word while dictating (or click **Edit**) to fix typos, split/remove words, and sync corrections directly into your active note and history.
@@ -122,8 +123,8 @@ On Desktop, clicking (or pressing <kbd>Enter</kbd>/<kbd>Space</kbd> on) the stat
 
 - **Zero background network requests**: Nothing is downloaded on startup; models are fetched only when you explicitly click download.
 - **Local-only inference**: Microphone audio and media files are processed strictly on-device in WebAssembly and never leave Obsidian.
-- **Vault enumeration** (`getFiles` / `getAllLoadedFiles`): Used solely by the fuzzy **audio file picker** ([`AudioFileSuggestModal`](src/components/modal/AudioFileSuggestModal.ts)) and **recordings folder picker** ([`FolderSuggestModal`](src/components/modal/FolderSuggestModal.ts)).
-- **Clipboard access** (`navigator.clipboard.writeText` with `execCommand("copy")` fallback): **Write-only** for the **Copy** transcript button—never reads the clipboard.
+- **Vault file paths**: The audio picker ([`VaultAudioPathModal`](src/components/modal/VaultAudioPathModal.ts)) resolves only the path you enter (or the supported active file path it pre-fills); it does not enumerate vault files or folders. Audio contents are read only after you select a file, and paths/audio stay on-device. The recordings-folder picker uses only suggested/current paths and does not enumerate the vault.
+- **Clipboard access**: Clipboard writes happen only after you click **Copy** (`navigator.clipboard.writeText`, with a legacy `execCommand("copy")` fallback). The plugin never reads existing clipboard contents.
 
 ---
 
@@ -138,9 +139,9 @@ On Desktop, clicking (or pressing <kbd>Enter</kbd>/<kbd>Space</kbd> on) the stat
 > **Why single-threaded WASM?** Obsidian Desktop and Mobile WebViews do not run under `crossOriginIsolated` headers (`SharedArrayBuffer`), so `liber-stt` runs single-threaded TinyASR inside an off-main-thread classic Web Worker (`TinyAsrWorkerScript`) to keep scrolling smooth and avoid CSP issues.
 
 ### Manual QA Checklist (Before Tagging a Release)
-- **Linux Desktop**: Status bar toggle, mic dropdown hot-switch, drag-and-drop transcription, and word-timestamp seeking.
-- **Android**: Mic permission prompt, Wake Lock during long dictation, and mirror download fallback.
-- **iPadOS / iOS**: Synchronous tap-to-dictate, Voice Memos `.m4a` import, single-model RAM mode, and mobile drawer scrolling.
+- **Linux Desktop**: Status bar toggle, pause/resume then stop-to-finalize, mic dropdown hot-switch, drag-and-drop transcription, and word-timestamp seeking.
+- **Android**: Mic permission prompt, pause/resume, Wake Lock during active dictation, and mirror download fallback.
+- **iPadOS / iOS**: Synchronous tap-to-dictate, pause/resume, Voice Memos `.m4a` import, single-model RAM mode, and mobile drawer scrolling.
 
 ---
 
@@ -210,7 +211,7 @@ flowchart LR
 1. **Microphone & Audio Capture ([`src/audio/`](src/audio/index.ts))**: `PlatformCapabilities`, `Resampler`, `AudioCaptureAdapter`, `AudioFileDecoder`.
 2. **TinyASR WASM & Storage ([`src/inference/`](src/inference/index.ts))**: `TinyAsrWasmBindings`, `TinyAsrWorkerScript`, `TinyAsrEngine`, `ModelStorageService`.
 3. **Editor, Services & Utils ([`src/editor/`](src/editor/index.ts), [`src/services/`](src/services/index.ts), [`src/utils/`](src/utils/path.ts))**: `EditorIntegrationService`, `DailyNoteExportService`, `ContextBiasService`, `TranscriptFormatter`, `DictationController`, `DictationHistoryService`, `WakeLockService`, `ViewSetupService`, `path.ts`, `gzip.ts`.
-4. **UI & Settings ([`src/views/`](src/views/SttSidebarView.ts), [`src/components/`](src/components/index.ts), [`src/settings/`](src/settings/SettingTab.ts))**: `SttSidebarView`, `SttRoot`, `DictationView`, `TranscribeView`, `ModelsView`, `AudioPlayerBar`, `TimestampedTranscript`, `ConfirmModal`, `AudioFileSuggestModal`, `FolderSuggestModal`, `SttSettingTab`.
+4. **UI & Settings ([`src/views/`](src/views/SttSidebarView.ts), [`src/components/`](src/components/index.ts), [`src/settings/`](src/settings/SettingTab.ts))**: `SttSidebarView`, `SttRoot`, `DictationView`, `TranscribeView`, `ModelsView`, `AudioPlayerBar`, `TimestampedTranscript`, `ConfirmModal`, `VaultAudioPathModal`, `FolderSuggestModal`, `SttSettingTab`.
 
 ### Commands
 

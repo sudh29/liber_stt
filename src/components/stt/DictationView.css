@@ -381,6 +381,22 @@
 	color: var(--text-muted);
 }
 
+.liber-voice button.liber-voice-pause-btn {
+	min-height: 32px;
+	padding: 4px 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 999px;
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: 12px;
+}
+
+.liber-voice button.liber-voice-pause-btn svg {
+	width: 14px;
+	height: 14px;
+	margin-right: 5px;
+}
+
 /* Balanced pill action bar */
 .liber-voice .liber-voice-action-bar {
 	flex: 0 0 auto;
@@ -413,6 +429,7 @@
 @media (pointer: coarse) {
 	.liber-voice .liber-voice-action-bar button,
 	.liber-voice .liber-voice-select,
+	.liber-voice button.liber-voice-pause-btn,
 	.liber-voice button.liber-voice-icon-mini-btn {
 		min-height: 42px;
 		height: auto;

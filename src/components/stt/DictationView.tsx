@@ -29,6 +29,9 @@ export interface DictationViewProps {
 	hasRequiredModels: boolean;
 	targetModelFile: string;
 	onToggleDictation: () => void;
+	onStopDictation?: () => void;
+	onPauseDictation?: () => void;
+	onResumeDictation?: () => void;
 	onSelectLanguage: (langCode: string) => void;
 	onSelectMicrophone: (deviceId: string) => void;
 	onRefreshMicrophones: () => void;
@@ -67,6 +70,9 @@ export function DictationView({
 	hasRequiredModels,
 	targetModelFile,
 	onToggleDictation,
+	onStopDictation,
+	onPauseDictation,
+	onResumeDictation,
 	onSelectLanguage,
 	onSelectMicrophone,
 	onRefreshMicrophones,
@@ -89,6 +95,7 @@ export function DictationView({
 	onOpenModelsTab,
 }: DictationViewProps) {
 	const micBtnRef = React.useRef<HTMLButtonElement>(null);
+	const pauseBtnRef = React.useRef<HTMLButtonElement>(null);
 	const refreshBtnRef = React.useRef<HTMLButtonElement>(null);
 	const ringRef = React.useRef<HTMLDivElement>(null);
 	const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -103,6 +110,7 @@ export function DictationView({
 
 	const languageOptions = React.useMemo(() => getAllKnownLanguageOptions(), []);
 	const isListening = snapshot.status === "listening" || snapshot.status === "starting";
+	const isSessionActive = isListening || snapshot.status === "paused";
 	const isBusy = snapshot.status === "finalizing" || snapshot.status === "downloading";
 
 	const showMicPicker =
@@ -110,9 +118,15 @@ export function DictationView({
 
 	React.useEffect(() => {
 		if (micBtnRef.current) {
-			setIcon(micBtnRef.current, isListening ? "square" : "mic");
+			setIcon(micBtnRef.current, isSessionActive ? "square" : "mic");
 		}
-	}, [isListening]);
+	}, [isSessionActive]);
+
+	React.useEffect(() => {
+		if (pauseBtnRef.current) {
+			setIcon(pauseBtnRef.current, snapshot.status === "paused" ? "play" : "pause");
+		}
+	}, [snapshot.status]);
 
 	React.useEffect(() => {
 		if (refreshBtnRef.current && showMicPicker) {
@@ -218,7 +232,7 @@ export function DictationView({
 							id="liber-voice-lang-select"
 							className="dropdown liber-voice-select"
 							value={settings.defaultLanguage}
-							disabled={isListening || isBusy}
+							disabled={isSessionActive || isBusy}
 							onChange={(e) => onSelectLanguage(e.target.value)}
 						>
 							<option value="auto">Auto-detect (tinylid)</option>
@@ -241,7 +255,7 @@ export function DictationView({
 									id="liber-voice-mic-select"
 									className="dropdown liber-voice-select"
 									value={settings.microphoneDeviceId}
-									disabled={isListening || isBusy}
+									disabled={isSessionActive || isBusy}
 									onChange={(e) => onSelectMicrophone(e.target.value)}
 								>
 									<option value="default">System default</option>
@@ -257,7 +271,7 @@ export function DictationView({
 									className="liber-voice-icon-mini-btn"
 									aria-label="Refresh microphones"
 									title="Refresh microphones"
-									disabled={isListening || isBusy}
+									disabled={isSessionActive || isBusy}
 									onClick={onRefreshMicrophones}
 								/>
 							</div>
@@ -271,7 +285,7 @@ export function DictationView({
 							type="button"
 							className="liber-voice-pill-btn"
 							title="Click to cycle editor insertion mode"
-							disabled={isListening || isBusy}
+							disabled={isSessionActive || isBusy}
 							onClick={onCycleInsertionMode}
 						>
 							Mode: {insertionLabel}
@@ -501,16 +515,50 @@ export function DictationView({
 					<button
 						ref={micBtnRef}
 						type="button"
-						className={`liber-voice-mic-fab ${isListening ? "is-active" : ""}`}
-						aria-label={isListening ? t("dictate.stop") : t("dictate.start")}
-						aria-pressed={isListening}
+						className={`liber-voice-mic-fab ${isSessionActive ? "is-active" : ""}`}
+						aria-label={isSessionActive ? t("dictate.stop") : t("dictate.start")}
+						aria-pressed={isSessionActive}
 						disabled={isBusy}
-						onClick={onToggleDictation}
+						onClick={() => {
+							if (isSessionActive) {
+								(onStopDictation ?? onToggleDictation)();
+							} else {
+								onToggleDictation();
+							}
+						}}
 					/>
 				</div>
 				<span className="liber-voice-hero-caption">
-					{isListening ? "Tap to stop and finalize" : "Tap to speak"}
+					{snapshot.status === "paused"
+						? t("dictate.status.paused")
+						: isListening
+							? "Tap to stop and finalize"
+							: "Tap to speak"}
 				</span>
+				{snapshot.status === "listening" && onPauseDictation ? (
+					<button
+						ref={pauseBtnRef}
+						type="button"
+						className="liber-voice-pause-btn"
+						aria-label={t("dictate.pause")}
+						disabled={isBusy}
+						onClick={onPauseDictation}
+					>
+						{t("dictate.pause")}
+					</button>
+				) : null}
+				{snapshot.status === "paused" && onResumeDictation ? (
+					<button
+						ref={pauseBtnRef}
+						type="button"
+						className="liber-voice-pause-btn"
+						aria-label={t("dictate.resume")}
+						disabled={isBusy}
+						onClick={onResumeDictation}
+					>
+						{t("dictate.resume")}
+					</button>
+				) : null}
 			</div>
 
 			<div className="liber-voice-action-bar">

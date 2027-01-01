@@ -6,6 +6,8 @@ All notable changes to **Liber Voice** (`liber-stt`) are documented in this file
 - **Controller decomposition**: Extracted WAV clip storage and preview lifecycle, transcript reduction/editing, and TinyLID checkpoint coordination into focused services without changing the controller facade.
 - **Test suite organization**: Split view coverage into focused Dictation, Transcribe/Models, and Sidebar suites; retained at least 95% statement coverage and removed React `act(...)` warnings from the lifecycle test.
 - **Contributor experience**: Added contribution guidance and GitHub issue/pull request templates.
+- **Scoped privacy access**: Removed whole-vault file and folder enumeration; the audio picker resolves only the path you provide, and transcript copy remains write-only after an explicit click.
+- **Pause and resume dictation**: Pause mic processing and resume the same TinyASR session, or stop to finalize before starting a fresh recording.
 
 ## [1.5.4] - 2026-12-31
 - **Separate `Ctrl+P` dictation targets**: Added `Dictate directly in active note` (`liber-stt:dictate-to-cursor`) and `Dictate in side panel` (`liber-stt:dictate-in-sidebar`) with per-session mode overrides, status bar target labels (`● Dictating → Note` / `● Dictating (Panel)`), mid-session conflict notices, and automatic Models tab fallback when models are missing.
