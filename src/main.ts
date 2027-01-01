@@ -1,5 +1,5 @@
 import { Platform, Plugin } from "obsidian";
-import { AudioFileSuggestModal } from "@/components/modal/AudioFileSuggestModal";
+import { VaultAudioPathModal } from "@/components/modal/VaultAudioPathModal";
 import { DictationController } from "@/services/DictationController";
 import { SttSettingTab } from "@/settings/SettingTab";
 import { DEFAULT_SETTINGS, type SttSettings } from "@/types";
@@ -49,8 +49,9 @@ export default class LiberVoicePlugin extends Plugin {
 			name: t("commands.dictateInSidebar"),
 			callback: () => {
 				const status = this.controller.getSnapshot().status;
-				const stopping = status === "starting" || status === "listening";
-				if (!stopping) {
+				const hasActiveSession =
+					status === "starting" || status === "listening" || status === "paused";
+				if (!hasActiveSession) {
 					void this.activateView();
 				}
 				void this.controller.toggleDictation({ insertionModeOverride: "manual" });
@@ -125,7 +126,9 @@ export default class LiberVoicePlugin extends Plugin {
 				if (!this.statusBarEl) return;
 				const listening = snap.status === "listening" || snap.status === "starting";
 				let label = "Voice";
-				if (listening) {
+				if (snap.status === "paused") {
+					label = "⏸ Dictation paused";
+				} else if (listening) {
 					if (snap.activeInsertionMode === "live-cursor" && snap.targetNotePath) {
 						label = "● Dictating → Note";
 					} else if (snap.activeInsertionMode === "manual") {
@@ -179,7 +182,7 @@ export default class LiberVoicePlugin extends Plugin {
 
 	async openFileTranscriberPicker(): Promise<void> {
 		await this.activateView();
-		const modal = new AudioFileSuggestModal(this.app);
+		const modal = new VaultAudioPathModal(this.app);
 		const file = await modal.prompt();
 		if (file) {
 			await this.controller.transcribeAudioFile(file);

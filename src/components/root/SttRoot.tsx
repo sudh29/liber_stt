@@ -3,7 +3,7 @@ import { Notice } from "obsidian";
 import { resolveModelForLanguage } from "@/constants";
 import type { DictationSnapshot, ModelDownloadProgress, SttTabState } from "@/types";
 import type { SttSidebarView } from "@/views/SttSidebarView";
-import { AudioFileSuggestModal } from "@/components/modal/AudioFileSuggestModal";
+import { VaultAudioPathModal } from "@/components/modal/VaultAudioPathModal";
 import { FolderSuggestModal } from "@/components/modal/FolderSuggestModal";
 import { sanitizeVaultFolderPath } from "@/utils/path";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -123,7 +123,7 @@ export function SttRoot({ view }: SttRootProps) {
 	};
 
 	const handlePickVaultFile = () => {
-		const modal = new AudioFileSuggestModal(view.app);
+		const modal = new VaultAudioPathModal(view.app);
 		void modal.prompt().then((file) => {
 			if (file) {
 				void controller.transcribeAudioFile(file);
@@ -192,6 +192,15 @@ export function SttRoot({ view }: SttRootProps) {
 							targetModelFile={targetModelFile}
 							onToggleDictation={() => {
 								void controller.toggleDictation();
+							}}
+							onStopDictation={() => {
+								void controller.stopDictation();
+							}}
+							onPauseDictation={() => {
+								void controller.pauseDictation();
+							}}
+							onResumeDictation={() => {
+								void controller.resumeDictation();
 							}}
 							onSelectLanguage={handleSelectLanguage}
 							onSelectMicrophone={handleSelectMicrophone}

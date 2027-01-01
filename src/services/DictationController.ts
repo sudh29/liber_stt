@@ -358,11 +358,53 @@ export class DictationController {
 	}
 
 	async toggleDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
+		if (this.sessionActive && this.snapshot.status === "paused") {
+			await this.resumeDictation();
+			return;
+		}
 		if (this.sessionActive || this.snapshot.status === "starting" || this.snapshot.status === "listening") {
 			await this.stopDictation();
 		} else {
 			await this.startDictation(options);
 		}
+	}
+
+	async pauseDictation(): Promise<void> {
+		if (!this.sessionActive || this.snapshot.status !== "listening") return;
+		try {
+			await this.audioCapture.pause();
+		} catch (error) {
+			new Notice(error instanceof Error ? error.message : String(error), 4000);
+			return;
+		}
+		if (!this.sessionActive) return;
+		this.wakeLock.setActive(false);
+		this.patchSnapshot({
+			status: "paused",
+			statusDetail: t("dictate.status.paused"),
+			meter: { ...INITIAL_METER },
+		});
+	}
+
+	async resumeDictation(): Promise<void> {
+		if (!this.sessionActive || this.snapshot.status !== "paused") return;
+		try {
+			await this.audioCapture.resume();
+		} catch (error) {
+			new Notice(error instanceof Error ? error.message : String(error), 4000);
+			return;
+		}
+		if (!this.sessionActive) return;
+		this.wakeLock.setActive(true);
+		const langDisplay = formatLanguageDisplayName(this.sessionLang);
+		this.patchSnapshot({
+			status: "listening",
+			statusDetail:
+				this.plugin.settings.defaultLanguage === "auto"
+					? `Listening (${langDisplay}, detecting language)…`
+					: `Listening locally (${langDisplay})…`,
+			meter: { ...INITIAL_METER },
+		});
 	}
 
 	async startDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {

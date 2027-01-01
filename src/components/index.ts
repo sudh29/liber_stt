@@ -1,4 +1,4 @@
-export * from "./modal/AudioFileSuggestModal";
+export * from "./modal/VaultAudioPathModal";
 export * from "./modal/BaseModal";
 export * from "./modal/ConfirmModal";
 export * from "./modal/FolderSuggestModal";

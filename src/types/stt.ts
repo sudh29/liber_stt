@@ -46,6 +46,7 @@ export type DictationStatus =
 	| "starting"
 	| "downloading"
 	| "listening"
+	| "paused"
 	| "finalizing"
 	| "transcribing-file"
 	| "error";

@@ -39,7 +39,10 @@ export function TranscribeView({
 	const [activeTimeSec, setActiveTimeSec] = React.useState<number | null>(null);
 	const [isEditingResult, setIsEditingResult] = React.useState(false);
 	const [resultDraft, setResultDraft] = React.useState("");
-	const isBusy = snapshot.status === "transcribing-file" || snapshot.status === "listening";
+	const isBusy =
+		snapshot.status === "transcribing-file" ||
+		snapshot.status === "listening" ||
+		snapshot.status === "paused";
 
 	React.useEffect(() => {
 		if (!snapshot.fullText && snapshot.committedWords.length === 0) {

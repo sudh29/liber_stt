@@ -16,7 +16,7 @@ import { SttSidebarView, VIEW_TYPE_STT } from "@/views/SttSidebarView";
 import { t } from "@/utils/i18n/i18n";
 import { DictationView } from "./DictationView";
 import { FolderSuggestModal } from "@/components/modal/FolderSuggestModal";
-import { AudioFileSuggestModal } from "@/components/modal/AudioFileSuggestModal";
+import { VaultAudioPathModal } from "@/components/modal/VaultAudioPathModal";
 
 class TestPlugin extends Plugin {
 	settings = { ...DEFAULT_SETTINGS };
@@ -317,10 +317,10 @@ describe("SttSidebarView and shared components", () => {
 		const mountEl = viewContent.querySelector(".liber-voice-react-root");
 		expect(mountEl).toBeTruthy();
 
-		// Spy FolderSuggestModal & AudioFileSuggestModal prompts for SttRoot handlers
+		// Spy folder and vault-audio path prompts for SttRoot handlers
 		vi.spyOn(FolderSuggestModal.prototype, "prompt").mockResolvedValueOnce("Picked Folder");
 		const { TFile: MockTFile } = await import("obsidian");
-		vi.spyOn(AudioFileSuggestModal.prototype, "prompt").mockResolvedValueOnce(
+		vi.spyOn(VaultAudioPathModal.prototype, "prompt").mockResolvedValueOnce(
 			new MockTFile("Audio/test.wav") as any
 		);
 
