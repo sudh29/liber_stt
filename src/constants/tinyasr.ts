@@ -329,24 +329,56 @@ export function resolveExactModelLanguageCode(
 	return model.langs[0] ?? "en";
 }
 
-function isDisallowedMirrorHost(hostname: string): boolean {
-	const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+function isDisallowedIpv4MirrorHost(host: string): boolean {
+	const octets = host.split(".").map(Number);
+	if (
+		octets.length !== 4 ||
+		octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)
+	) {
+		return false;
+	}
+
+	const [first, second, third] = octets as [number, number, number, number];
 	return (
+		first === 0 || // current network / unspecified
+		first === 10 || // RFC 1918
+		(first === 100 && second >= 64 && second <= 127) || // shared address space
+		first === 127 || // loopback
+		(first === 169 && second === 254) || // link-local / metadata
+		(first === 172 && second >= 16 && second <= 31) || // RFC 1918
+		(first === 192 && second === 0 && third === 0) || // IETF protocol assignments
+		(first === 192 && second === 0 && third === 2) || // documentation
+		(first === 192 && second === 88 && third === 99) || // deprecated 6to4 relay anycast
+		(first === 192 && second === 168) || // RFC 1918
+		(first === 198 && (second === 18 || second === 19)) || // benchmarking
+		(first === 198 && second === 51 && third === 100) || // documentation
+		(first === 203 && second === 0 && third === 113) || // documentation
+		first >= 224 // multicast and reserved
+	);
+}
+
+function isDisallowedMirrorHost(hostname: string): boolean {
+	const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+	if (
 		host === "localhost" ||
 		host.endsWith(".localhost") ||
-		host === "0.0.0.0" ||
-		host === "::" ||
-		host === "::1" ||
-		host.startsWith("127.") ||
-		host.startsWith("169.254.") ||
-		host.startsWith("fe80:") ||
-		/^::ffff:(127\.|169\.254\.|0\.0\.0\.0)/.test(host)
-	);
+		host === "local" ||
+		host.endsWith(".local") ||
+		host.endsWith(".internal") ||
+		host.endsWith(".home.arpa")
+	) {
+		return true;
+	}
+
+	// Block all IPv6 literals: this covers loopback, ULA, link-local, mapped IPv4,
+	// and zone/format variants without relying on incomplete textual prefix checks.
+	if (host.includes(":")) return true;
+	return isDisallowedIpv4MirrorHost(host);
 }
 
 /**
  * Validates that a user-configured custom mirror URL uses HTTPS without embedded
- * credentials, loopback targets, or cloud link-local metadata addresses.
+ * credentials, local/private/reserved address literals, and local-only names.
  */
 export function validateCustomMirrorUrl(rawUrl: string): string {
 	const trimmed = rawUrl.trim();
@@ -368,7 +400,7 @@ export function validateCustomMirrorUrl(rawUrl: string): string {
 		throw new Error("Custom mirror URL must not contain embedded credentials.");
 	}
 	if (isDisallowedMirrorHost(parsed.hostname)) {
-		throw new Error("Custom mirror URL cannot target loopback or link-local metadata hosts.");
+		throw new Error("Custom mirror URL cannot target local, private, link-local, or reserved hosts.");
 	}
 
 	parsed.search = "";

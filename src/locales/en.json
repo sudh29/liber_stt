@@ -107,7 +107,7 @@
 	"settings.modelMirror.name": "Model download source",
 	"settings.modelMirror.desc": "Repository mirror used when you explicitly download language packs.",
 	"settings.customMirror.name": "Custom mirror URL",
-	"settings.customMirror.desc": "Base URL serving TinyASR .tzf.gz, silero_vad.onnx.gz, tinypar.tpar.gz, and tinylid.bin.gz.",
+	"settings.customMirror.desc": "HTTPS base URL serving TinyASR models. The host must be public, allow browser CORS, and serve files without redirects.",
 	"settings.modelsSubdir.name": "Model storage subfolder",
 	"settings.modelsSubdir.desc": "Subfolder inside the plugin directory used to cache downloaded models.",
 	"notice.dictationStarted": "Listening locally…",

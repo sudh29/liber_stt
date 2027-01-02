@@ -96,7 +96,7 @@
 - **Material 3 Audio Player & Transparent Storage**: Custom [`AudioPlayerBar`](src/components/shared/AudioPlayerBar.tsx) with scrubbing, `1x`–`2x` speed cycling, and clickable word-timestamp seeking via [`TimestampedTranscript`](src/components/stt/TimestampedTranscript.tsx). Recordings default to **Temporary** (`saveAudioClips: false`) with one-click `Save to vault`, `Download WAV`, and `Discard audio` controls plus a clickable `Folder:` picker.
 - **PKM Integration**: Active-note heading/title context biasing ([`ContextBiasService`](src/editor/ContextBiasService.ts)), 1-click Daily Note append ([`DailyNoteExportService`](src/editor/DailyNoteExportService.ts)), and span-safe conflict detection if you edit a note mid-dictation.
 - **10 Media Formats Offline**: `.wav`, `.mp3`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.flac`, `.webm`, `.mp4`, `.mov` with vault fuzzy picker, drag-and-drop, RTF readout, and local history (`history.json`).
-- **Security & Integrity Hardening**: HTTPS-only custom mirrors (blocking loopback and link-local metadata targets), `.` / `..` path-traversal guards, bounded gzip unpacking (`160 MB` ceiling), storage quota checks, header validation, and SHA-256 verification (`models-meta.json`).
+- **Security & Integrity Hardening**: HTTPS-only custom mirrors (blocking local/private/reserved hosts and redirects), `.` / `..` path-traversal guards, bounded model downloads and gzip unpacking (`160 MiB` ceilings), storage quota checks, header validation, upstream-pinned TinyASR runtime SHA-256 checks, and installed-file SHA-256 verification (`models-meta.json`).
 
 ---
 
@@ -170,7 +170,7 @@ All settings use Obsidian 1.13+'s declarative `getSettingDefinitions()` API so e
 | **Prefer Relaxed SIMD WASM** | `true` | Uses `tinyasr-relaxed.wasm` when validated by `WebAssembly.validate()` |
 | **Single-model memory saver** | `true` | Unloads the previous `.tzf` pack before loading another (~90–140 MB RAM) |
 | **Model download source** | `github` | `GitHub mirror`, `Hugging Face mirror`, or `Custom mirror URL` |
-| **Custom mirror URL** | `""` | Base HTTPS URL hosting TinyASR `.gz` files |
+| **Custom mirror URL** | `""` | Public HTTPS base URL; the server must allow browser CORS and not redirect |
 | **Model storage subfolder** | `models` | Subfolder inside `.obsidian/plugins/liber-stt/` holding unpacked models |
 
 ---

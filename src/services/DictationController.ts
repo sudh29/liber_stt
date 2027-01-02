@@ -474,7 +474,7 @@ export class DictationController {
 				{
 					onChunk: (pcm16k) => this.handleMicrophoneChunk(pcm16k, isAuto),
 					onMeter: (meter) => {
-						const totalSamples = this.recordedChunks.reduce((acc, c) => acc + c.length, 0);
+						const totalSamples = this.audioSession.getRecordedSampleCount();
 						this.patchSnapshot({
 							meter,
 							durationSec: totalSamples / TINYASR_SAMPLE_RATE,

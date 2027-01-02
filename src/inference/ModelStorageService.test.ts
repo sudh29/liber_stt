@@ -58,6 +58,11 @@ describe("ModelStorageService", () => {
 
 		await storage.deleteModel("en-ru-uk.tzf");
 		expect(await storage.hasModel("en-ru-uk.tzf")).toBe(false);
+
+		await expect(storage.saveModel("silero_vad.onnx", makeMockVadBytes(), "0".repeat(64))).rejects.toThrow(
+			/integrity check failed/i
+		);
+		expect(await storage.hasModel("silero_vad.onnx")).toBe(false);
 	});
 
 	it("falls back to Hugging Face mirror when primary GitHub download fails", async () => {
@@ -86,14 +91,13 @@ describe("ModelStorageService", () => {
 		expect(progressEvents.length).toBeGreaterThan(0);
 	});
 
-	it("falls back to Obsidian requestUrl when fetch throws CORS/network error", async () => {
+	it("uses Obsidian requestUrl fallback for built-in mirrors when fetch throws a CORS/network error", async () => {
 		const app = new App();
 		const plugin = new Plugin(app as any, { id: "liber-voice" });
 		const storage = new ModelStorageService(app as any, plugin as any);
 
-		const rawPara = new Uint8Array(32);
-		rawPara.set(new TextEncoder().encode("TPAR4test"));
-		const gzPara = gzipSync(rawPara);
+		const rawVad = makeMockVadBytes();
+		const gzVad = gzipSync(rawVad);
 
 		vi.stubGlobal(
 			"fetch",
@@ -101,16 +105,54 @@ describe("ModelStorageService", () => {
 		);
 		const requestUrlSpy = vi.spyOn(obsidian, "requestUrl").mockResolvedValue({
 			status: 200,
-			arrayBuffer: gzPara.buffer.slice(gzPara.byteOffset, gzPara.byteOffset + gzPara.byteLength) as ArrayBuffer,
+			arrayBuffer: gzVad.buffer.slice(gzVad.byteOffset, gzVad.byteOffset + gzVad.byteLength) as ArrayBuffer,
 			text: "",
 		});
 
-		const saved = await storage.downloadModel("tinypar.tpar", {
-			mirror: "custom",
-			customMirrorUrl: "https://mirror.example.org/models",
-		});
+		const saved = await storage.downloadModel("silero_vad.onnx", { mirror: "github" });
 		expect(requestUrlSpy).toHaveBeenCalled();
-		expect(saved).toEqual(rawPara);
+		expect(saved).toEqual(rawVad);
+	});
+
+	it("does not route custom mirror CORS or redirects through requestUrl", async () => {
+		const app = new App();
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
+		const storage = new ModelStorageService(app as any, plugin as any);
+		const fetchMock = vi.fn().mockRejectedValue(new TypeError("CORS blocked or redirected"));
+		vi.stubGlobal("fetch", fetchMock);
+		const requestUrlSpy = vi.spyOn(obsidian, "requestUrl");
+
+		await expect(
+			storage.downloadModel("silero_vad.onnx", {
+				mirror: "custom",
+				customMirrorUrl: "https://mirror.example.org/models",
+			})
+		).rejects.toThrow(/browser CORS and must not redirect/i);
+		expect(fetchMock).toHaveBeenCalledWith(
+			expect.stringContaining("https://mirror.example.org/models/"),
+			expect.objectContaining({ redirect: "error" })
+		);
+		expect(requestUrlSpy).not.toHaveBeenCalled();
+	});
+
+	it("rejects oversized model responses from Content-Length before reading the body", async () => {
+		const app = new App();
+		const plugin = new Plugin(app as any, { id: "liber-voice" });
+		const storage = new ModelStorageService(app as any, plugin as any);
+		const arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(0));
+		const fetchMock = vi.fn().mockResolvedValue({
+			ok: true,
+			status: 200,
+			headers: { get: () => String(160 * 1024 * 1024 + 1) },
+			body: null,
+			arrayBuffer,
+		});
+		vi.stubGlobal("fetch", fetchMock);
+
+		await expect(storage.downloadModel("silero_vad.onnx", { mirror: "github" })).rejects.toThrow(
+			/safety limit/i
+		);
+		expect(arrayBuffer).not.toHaveBeenCalled();
 	});
 
 	it("checks storage quota via navigator.storage.estimate and rejects downloads exceeding quota", async () => {
@@ -238,19 +280,18 @@ describe("ModelStorageService", () => {
 		).rejects.toThrow();
 
 		// Missing response.body falls back cleanly to response.arrayBuffer()
-		const validParaNoBody = new Uint8Array(32);
-		validParaNoBody.set(new TextEncoder().encode("TPAR4nobody"));
+		const validVadNoBody = makeMockVadBytes();
 		vi.stubGlobal(
 			"fetch",
 			vi.fn().mockResolvedValue({
 				ok: true,
 				headers: { get: () => null },
 				body: null,
-				arrayBuffer: async () => validParaNoBody.buffer.slice(0),
+				arrayBuffer: async () => validVadNoBody.buffer.slice(0),
 			})
 		);
-		const noBodyBytes = await storage.downloadModel("tinypar.tpar", { mirror: "huggingface" });
-		expect(noBodyBytes).toEqual(validParaNoBody);
+		const noBodyBytes = await storage.downloadModel("silero_vad.onnx", { mirror: "huggingface" });
+		expect(noBodyBytes).toEqual(validVadNoBody);
 
 		// HTTP error from requestUrl fallback surfaces cleanly
 		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("CORS")));

@@ -19,6 +19,7 @@ export class DictationAudioSession {
 	private active = false;
 	private engineReady = false;
 	private recordedChunks: Float32Array[] = [];
+	private recordedSampleCount = 0;
 	private preSessionBuffer: Float32Array[] = [];
 	private pushChain: Promise<void> = Promise.resolve();
 
@@ -34,6 +35,7 @@ export class DictationAudioSession {
 		this.active = true;
 		this.engineReady = false;
 		this.recordedChunks = [];
+		this.recordedSampleCount = 0;
 		this.preSessionBuffer = [];
 		this.pushChain = Promise.resolve();
 	}
@@ -50,6 +52,10 @@ export class DictationAudioSession {
 		return this.recordedChunks;
 	}
 
+	getRecordedSampleCount(): number {
+		return this.recordedSampleCount;
+	}
+
 	async startCapture(callbacks: AudioCaptureCallbacks, options: AudioCaptureOptions): Promise<void> {
 		await this.capture.start(callbacks, options);
 	}
@@ -57,6 +63,7 @@ export class DictationAudioSession {
 	acceptChunk(pcm16k: Float32Array): boolean {
 		if (!this.active) return false;
 		this.recordedChunks.push(pcm16k.slice());
+		this.recordedSampleCount += pcm16k.length;
 		if (!this.engineReady) {
 			this.preSessionBuffer.push(pcm16k.slice());
 			return true;
@@ -78,6 +85,7 @@ export class DictationAudioSession {
 
 	clearRecordedAudio(): void {
 		this.recordedChunks = [];
+		this.recordedSampleCount = 0;
 	}
 
 	deactivate(): void {

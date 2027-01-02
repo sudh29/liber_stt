@@ -10,12 +10,18 @@ import {
 	TINYASR_HUGGINGFACE_MIRROR_BASE,
 	TINYASR_MODELS,
 } from "./tinyasr";
+import { getTrustedTinyAsrRuntimeSha256, TINYASR_RUNTIME_SHA256 } from "./tinyasr-integrity";
 
 describe("TinyASR Model Catalog", () => {
 	it("contains all 38 verified TinyASR model packs", () => {
 		expect(TINYASR_MODELS.length).toBe(38);
 		const options = getAllKnownLanguageOptions();
 		expect(options.length).toBeGreaterThanOrEqual(70);
+		expect(TINYASR_MODELS.every((model) => getTrustedTinyAsrRuntimeSha256(model.file))).toBe(true);
+		expect(getTrustedTinyAsrRuntimeSha256("tinylid.bin.gz")).toMatch(/^[a-f0-9]{64}$/);
+		expect(getTrustedTinyAsrRuntimeSha256("tinypar.tpar")).toMatch(/^[a-f0-9]{64}$/);
+		expect(Object.keys(TINYASR_RUNTIME_SHA256)).toHaveLength(TINYASR_MODELS.length + 2);
+		expect(Object.values(TINYASR_RUNTIME_SHA256).every((hash) => /^[a-f0-9]{64}$/.test(hash))).toBe(true);
 	});
 
 	it("resolves languages, script variants, and tinylid aliases accurately", () => {
@@ -42,18 +48,24 @@ describe("TinyASR Model Catalog", () => {
 		expect(formatLanguageDisplayName("xx-Script")).toContain("xx");
 		expect(getMirrorBaseUrl("github")).toBe(TINYASR_GITHUB_MIRROR_BASE);
 		expect(getMirrorBaseUrl("huggingface")).toBe(TINYASR_HUGGINGFACE_MIRROR_BASE);
-		expect(getMirrorBaseUrl("custom", "https://models.local/asr")).toBe(
-			"https://models.local/asr/"
+		expect(getMirrorBaseUrl("custom", "https://models.example.com/asr")).toBe(
+			"https://models.example.com/asr/"
 		);
-		expect(getMirrorBaseUrl("custom", "https://models.local/asr/")).toBe(
-			"https://models.local/asr/"
+		expect(getMirrorBaseUrl("custom", "https://models.example.com/asr/")).toBe(
+			"https://models.example.com/asr/"
 		);
 		expect(() => getMirrorBaseUrl("custom", "")).toThrow(/empty/i);
 		expect(() => getMirrorBaseUrl("custom", "http://models.example.com/asr/")).toThrow(/HTTPS/i);
 		expect(() => getMirrorBaseUrl("custom", "file:///etc/passwd")).toThrow(/HTTPS/i);
 		expect(() => getMirrorBaseUrl("custom", "https://user:pass@models.example.com/")).toThrow(/credentials/i);
-		expect(() => getMirrorBaseUrl("custom", "https://127.0.0.1:8080/asr/")).toThrow(/loopback/i);
-		expect(() => getMirrorBaseUrl("custom", "https://169.254.169.254/latest/")).toThrow(/metadata|loopback/i);
+		expect(() => getMirrorBaseUrl("custom", "https://127.0.0.1:8080/asr/")).toThrow(/private|reserved/i);
+		expect(() => getMirrorBaseUrl("custom", "https://127.1:8080/asr/")).toThrow(/private|reserved/i);
+		expect(() => getMirrorBaseUrl("custom", "https://10.2.3.4/asr/")).toThrow(/private|reserved/i);
+		expect(() => getMirrorBaseUrl("custom", "https://172.31.0.1/asr/")).toThrow(/private|reserved/i);
+		expect(() => getMirrorBaseUrl("custom", "https://169.254.169.254/latest/")).toThrow(/private|reserved/i);
+		expect(() => getMirrorBaseUrl("custom", "https://[fd00::1]/asr/")).toThrow(/private|reserved/i);
+		expect(() => getMirrorBaseUrl("custom", "https://models.local/asr/")).toThrow(/private|reserved/i);
+		expect(() => getMirrorBaseUrl("custom", "https://models.internal/asr/")).toThrow(/private|reserved/i);
 	});
 
 	it("validates transcribable audio and video extensions", () => {

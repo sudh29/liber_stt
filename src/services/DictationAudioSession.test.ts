@@ -25,6 +25,7 @@ describe("DictationAudioSession", () => {
 		session.begin();
 		expect(session.acceptChunk(first)).toBe(true);
 		expect(session.acceptChunk(second)).toBe(true);
+		expect(session.getRecordedSampleCount()).toBe(4);
 		first[0] = 9;
 		expect(session.getRecordedChunks()[0]?.[0]).toBe(1);
 		expect(pushAudio).not.toHaveBeenCalled();
@@ -39,6 +40,13 @@ describe("DictationAudioSession", () => {
 		expect(applyEvents).toHaveBeenCalledTimes(2);
 		expect(applyEvents).toHaveBeenNthCalledWith(1, events);
 		expect(session.isEngineReady()).toBe(true);
+		session.clearRecordedAudio();
+		expect(session.getRecordedSampleCount()).toBe(0);
+		expect(session.getRecordedChunks()).toHaveLength(0);
+		session.acceptChunk(new Float32Array([5, 6, 7]));
+		expect(session.getRecordedSampleCount()).toBe(3);
+		session.begin();
+		expect(session.getRecordedSampleCount()).toBe(0);
 	});
 
 	it("stops accepting chunks after deactivation and delegates capture pause, resume, and stop", async () => {
