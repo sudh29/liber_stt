@@ -681,7 +681,6 @@ describe("DictationController extended workflows", () => {
 		lidCtrl.clearTranscript();
 		expect(lidCtrl.updateCommittedWord(0, "x")).toBe(false);
 		const lidPriv = lidCtrl as unknown as {
-			installedModelsCache: Set<string>;
 			lidConfirmed: boolean;
 			lidStep: number;
 			sessionLang: string;
@@ -722,8 +721,8 @@ describe("DictationController extended workflows", () => {
 		await new Promise((r) => setTimeout(r, 10));
 
 		// Missing target model throws in transcribeAudioFile
-		lidPriv.installedModelsCache.delete("en-ru-uk.tzf");
-		lidPriv.installedModelsCache.delete("fr-de.tzf");
+		await lidCtrl.deleteModelFile("en-ru-uk.tzf");
+		await lidCtrl.deleteModelFile("fr-de.tzf");
 		lidPlugin.settings.defaultLanguage = "en";
 		await expect(
 			lidCtrl.transcribeAudioFile({ name: "miss.wav", extension: "wav", data: wavSpeech })

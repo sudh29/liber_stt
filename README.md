@@ -234,8 +234,8 @@ npm run build                # Production bundle (dist/ & root) + size audit
 - **Language**: TypeScript 5.8+ (`strictNullChecks`, `noImplicitAny`, `noUncheckedIndexedAccess`)
 - **UI**: React 18 & scoped CSS isolation (`.liber-voice`)
 - **Toolchain & Linter**: **Vite+** (`vp`) + **ESLint 9** (`eslint-plugin-obsidianmd`)
-- **Tests**: **Vitest 5** (**17 suites, 81 tests**, **95.02%** stmts / **82.27%** branch / **95.42%** funcs / **96.79%** lines, plus real `node:worker_threads` + `tinyasr.wasm` verification)
-- **Bundler**: **esbuild** (~1.03 MB `main.js` / 2.00 MB limit, ~26.86 KB `styles.css` / 120 KB limit) audited by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs)
+- **Tests**: **Vitest 5**, including worker-thread and TinyASR WASM verification. CI enforces the coverage thresholds configured in [`vite.config.ts`](vite.config.ts), so test counts and percentages are taken from the current run instead of duplicated here.
+- **Bundler**: **esbuild** with production distribution size and asset-integrity ceilings enforced by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs); generated bundle sizes are intentionally not hard-coded in this document.
 
 ---
 

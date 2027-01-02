@@ -270,6 +270,67 @@ describe("AudioCaptureAdapter branch coverage", () => {
 		};
 	}
 
+	it("creates AudioContext and invokes getUserMedia synchronously for a WebKit user gesture", async () => {
+		const callOrder: string[] = [];
+		let resolveStream!: (stream: MediaStream) => void;
+		const track = {
+			stop: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		};
+		const stream = {
+			getAudioTracks: () => [track],
+			getTracks: () => [track],
+		};
+		const getUserMedia = vi.fn(
+			() =>
+				new Promise<MediaStream>((resolve) => {
+					resolveStream = resolve;
+				})
+		);
+		Object.defineProperty(navigator, "mediaDevices", {
+			configurable: true,
+			value: { getUserMedia },
+		});
+
+		const node = { connect: vi.fn(), disconnect: vi.fn() };
+		class GestureAudioContext {
+			state = "running";
+			sampleRate = 16000;
+			destination = {};
+			close = vi.fn().mockResolvedValue(undefined);
+			addEventListener = vi.fn();
+			removeEventListener = vi.fn();
+			constructor() {
+				callOrder.push("AudioContext");
+			}
+			createMediaStreamSource = vi.fn(() => node);
+			createScriptProcessor = vi.fn(() => ({ ...node, onaudioprocess: null }));
+			createGain = vi.fn(() => ({ ...node, gain: { value: 1 } }));
+		}
+		Object.defineProperty(window, "AudioContext", {
+			configurable: true,
+			writable: true,
+			value: GestureAudioContext as unknown as typeof AudioContext,
+		});
+		vi.stubGlobal("AudioContext", GestureAudioContext);
+		getUserMedia.mockImplementation(() => {
+			callOrder.push("getUserMedia");
+			return new Promise<MediaStream>((resolve) => {
+				resolveStream = resolve;
+			});
+		});
+
+		const adapter = new AudioCaptureAdapter();
+		const start = adapter.start({ onChunk: () => {} }, { processingMode: "processed" });
+
+		expect(callOrder).toEqual(["AudioContext", "getUserMedia"]);
+		resolveStream(stream as unknown as MediaStream);
+		await start;
+		await adapter.stop();
+		expect(track.stop).toHaveBeenCalledOnce();
+	});
+
 	it("pauses and resumes the current capture graph without forwarding chunks while paused", async () => {
 		const env = createMockCaptureEnvironment();
 		Object.defineProperty(navigator, "mediaDevices", {

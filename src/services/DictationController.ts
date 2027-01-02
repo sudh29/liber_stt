@@ -42,6 +42,7 @@ import { t, tWithParams } from "@/utils/i18n/i18n";
 import { AudioClipStorageService } from "./AudioClipStorageService";
 import { DictationHistoryService } from "./DictationHistoryService";
 import { LanguageDetectionCoordinator } from "./LanguageDetectionCoordinator";
+import { ModelLibraryService } from "./ModelLibraryService";
 import { applyTranscriptReplace, applyWordEdit, reduceTinyAsrEvents } from "./TranscriptEditHelper";
 import { WakeLockService } from "./WakeLockService";
 
@@ -71,7 +72,7 @@ export class DictationController {
 	private snapshot: DictationSnapshot;
 	private listeners = new Set<(snapshot: DictationSnapshot) => void>();
 	private downloadListeners = new Set<(progress: ModelDownloadProgress | null) => void>();
-	private installedModelsCache = new Set<string>();
+	private readonly modelLibrary: ModelLibraryService;
 	private historyEntries: DictationHistoryEntry[] = [];
 	private capabilities: PlatformCapabilitiesReport | null = null;
 
@@ -85,7 +86,6 @@ export class DictationController {
 	private sessionInsertionMode: InsertionMode | null = null;
 	private conflictNoticeShown = false;
 	private pendingModelsTab = false;
-	private activeDownloadAbort: AbortController | null = null;
 	private pushChain: Promise<void> = Promise.resolve();
 	private pendingLidPromise: Promise<void> | null = null;
 	private missingModelHandler?: (modelFile: string) => void;
@@ -96,6 +96,15 @@ export class DictationController {
 		private readonly plugin: DictationPluginHost
 	) {
 		this.modelStorage = new ModelStorageService(app, plugin);
+		this.modelLibrary = new ModelLibraryService(
+			this.modelStorage,
+			() => ({
+				mirror: this.plugin.settings.modelMirror,
+				customMirrorUrl: this.plugin.settings.customMirrorUrl,
+			}),
+			(progress) => this.emitDownload(progress),
+			() => this.emitSnapshot()
+		);
 		this.editorService = new EditorIntegrationService(app);
 		this.contextService = new ContextBiasService(app);
 		this.dailyNoteService = new DailyNoteExportService(app);
@@ -104,7 +113,7 @@ export class DictationController {
 		this.languageDetection = new LanguageDetectionCoordinator({
 			engine: this.engine,
 			getRecordedChunks: () => this.recordedChunks,
-			getInstalledModels: () => this.installedModelsCache,
+			getInstalledModels: () => this.modelLibrary.getInstalledNames(),
 			getSessionLanguage: () => this.sessionLang,
 			getRecentVariantByLang: () => this.plugin.settings.recentVariantByLang,
 			saveSettings: () => this.plugin.saveSettings(),
@@ -194,7 +203,7 @@ export class DictationController {
 	}
 
 	getInstalledModelNames(): Set<string> {
-		return new Set(this.installedModelsCache);
+		return this.modelLibrary.getInstalledNames();
 	}
 
 	getCapabilities(): PlatformCapabilitiesReport | null {
@@ -203,13 +212,12 @@ export class DictationController {
 
 	/** Refreshes cached model presence, capabilities, audio input devices, and history. */
 	async refreshLocalState(): Promise<void> {
-		const [installed, history, caps, mics] = await Promise.all([
-			this.modelStorage.listInstalledModels(),
+		const [, history, caps, mics] = await Promise.all([
+			this.modelLibrary.refresh(),
 			this.historyService.loadHistory(),
 			detectPlatformCapabilities(),
 			this.audioCapture.listInputDevices(),
 		]);
-		this.installedModelsCache = new Set(installed.map((m) => m.file));
 		this.historyEntries = history;
 		this.capabilities = caps;
 		this.patchSnapshot({ availableMicrophones: mics });
@@ -234,15 +242,13 @@ export class DictationController {
 	}
 
 	async listInstalledModels(): Promise<InstalledModelInfo[]> {
-		const items = await this.modelStorage.listInstalledModels();
-		this.installedModelsCache = new Set(items.map((i) => i.file));
-		return items;
+		return await this.modelLibrary.refresh();
 	}
 
 	hasRequiredModelsLocally(langSetting = this.plugin.settings.defaultLanguage): boolean {
-		const hasVad = this.installedModelsCache.has(TINYASR_VAD_FILE);
+		const hasVad = this.modelLibrary.hasInstalled(TINYASR_VAD_FILE);
 		const modelFile = this.resolveTargetModelFile(langSetting);
-		return hasVad && this.installedModelsCache.has(modelFile);
+		return hasVad && this.modelLibrary.hasInstalled(modelFile);
 	}
 
 	resolveTargetModelFile(langSetting = this.plugin.settings.defaultLanguage): string {
@@ -267,38 +273,19 @@ export class DictationController {
 	}
 
 	async downloadModelFile(file: string): Promise<void> {
-		const controller = new AbortController();
-		this.activeDownloadAbort = controller;
 		try {
-			await this.modelStorage.downloadModel(file, {
-				mirror: this.plugin.settings.modelMirror,
-				customMirrorUrl: this.plugin.settings.customMirrorUrl,
-				signal: controller.signal,
-				onProgress: (p) => this.emitDownload(p),
-			});
-			this.installedModelsCache.add(file.replace(/\.gz$/i, ""));
-			this.emitDownload(null);
-			this.emitSnapshot();
+			const downloaded = await this.modelLibrary.download(file);
+			if (!downloaded) return;
 			new Notice(tWithParams("notice.modelDownloaded", { file: file.replace(/\.gz$/i, "") }));
 		} catch (error) {
-			this.emitDownload(null);
-			if (error instanceof DOMException && error.name === "AbortError") {
-				return;
-			}
 			const detail = error instanceof Error ? error.message : String(error);
 			new Notice(tWithParams("notice.modelDownloadFailed", { detail }), 6000);
 			throw error;
-		} finally {
-			if (this.activeDownloadAbort === controller) {
-				this.activeDownloadAbort = null;
-			}
 		}
 	}
 
 	cancelActiveDownload(): void {
-		this.activeDownloadAbort?.abort();
-		this.activeDownloadAbort = null;
-		this.emitDownload(null);
+		this.modelLibrary.cancelDownload();
 	}
 
 	async downloadRequiredModelsForLanguage(
@@ -312,18 +299,18 @@ export class DictationController {
 			errorMessage: null,
 		});
 		try {
-			if (!this.installedModelsCache.has(TINYASR_VAD_FILE)) {
+			if (!this.modelLibrary.hasInstalled(TINYASR_VAD_FILE)) {
 				await this.downloadModelFile(TINYASR_VAD_FILE);
 			}
 			const modelFile = this.resolveTargetModelFile(langSetting);
-			if (!this.installedModelsCache.has(modelFile)) {
+			if (!this.modelLibrary.hasInstalled(modelFile)) {
 				await this.downloadModelFile(modelFile);
 			}
 			if (includeOptionalHelpers) {
-				if (this.plugin.settings.enableParagraphing && !this.installedModelsCache.has(TINYASR_PARA_FILE)) {
+				if (this.plugin.settings.enableParagraphing && !this.modelLibrary.hasInstalled(TINYASR_PARA_FILE)) {
 					await this.downloadModelFile(TINYASR_PARA_FILE);
 				}
-				if (langSetting === "auto" && !this.installedModelsCache.has(TINYASR_LID_FILE)) {
+				if (langSetting === "auto" && !this.modelLibrary.hasInstalled(TINYASR_LID_FILE)) {
 					await this.downloadModelFile(TINYASR_LID_FILE);
 				}
 			}
@@ -342,19 +329,14 @@ export class DictationController {
 	}
 
 	async importLocalModelFile(file: string, bytes: ArrayBuffer | Uint8Array): Promise<void> {
-		await this.modelStorage.saveModel(file, bytes);
-		const clean = file.replace(/\.gz$/i, "");
-		this.installedModelsCache.add(clean);
-		this.emitSnapshot();
+		await this.modelLibrary.importLocalFile(file, bytes);
 	}
 
 	async deleteModelFile(file: string): Promise<void> {
 		if (this.engine.isModelLoaded(file)) {
 			await this.engine.unloadModel(file);
 		}
-		await this.modelStorage.deleteModel(file);
-		this.installedModelsCache.delete(file);
-		this.emitSnapshot();
+		await this.modelLibrary.deleteFile(file);
 	}
 
 	async toggleDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
@@ -410,9 +392,8 @@ export class DictationController {
 	async startDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
 		if (this.sessionActive) return;
 
-		if (this.installedModelsCache.size === 0) {
-			const installed = await this.modelStorage.listInstalledModels();
-			this.installedModelsCache = new Set(installed.map((m) => m.file));
+		if (!this.modelLibrary.hasAnyInstalled()) {
+			await this.modelLibrary.refresh();
 		}
 
 		const langSetting = this.plugin.settings.defaultLanguage || "en";
@@ -420,8 +401,8 @@ export class DictationController {
 		const startLang = isAuto ? this.getLastRememberedLanguage() : langSetting;
 		const modelFile = this.resolveTargetModelFile(langSetting);
 
-		if (!this.installedModelsCache.has(TINYASR_VAD_FILE) || !this.installedModelsCache.has(modelFile)) {
-			const missing = !this.installedModelsCache.has(modelFile) ? modelFile : TINYASR_VAD_FILE;
+		if (!this.modelLibrary.hasInstalled(TINYASR_VAD_FILE) || !this.modelLibrary.hasInstalled(modelFile)) {
+			const missing = !this.modelLibrary.hasInstalled(modelFile) ? modelFile : TINYASR_VAD_FILE;
 			const spec = findModelByFile(modelFile);
 			const msg = tWithParams("dictate.noModelPrompt", {
 				model: spec?.name ?? modelFile,
@@ -720,7 +701,7 @@ export class DictationController {
 			let targetLang = langSetting === "auto" ? this.getLastRememberedLanguage() : langSetting;
 			let targetModelFile = this.resolveTargetModelFile(langSetting);
 
-			if (langSetting === "auto" && this.installedModelsCache.has(TINYASR_LID_FILE)) {
+			if (langSetting === "auto" && this.modelLibrary.hasInstalled(TINYASR_LID_FILE)) {
 				const speech = extractSpeechFrames16k(pcm16k);
 				const clipSec = Math.min(30, speech.length / TINYASR_SAMPLE_RATE);
 				if (clipSec >= 0.5) {
@@ -742,7 +723,7 @@ export class DictationController {
 				}
 			}
 
-			if (!this.installedModelsCache.has(targetModelFile)) {
+			if (!this.modelLibrary.hasInstalled(targetModelFile)) {
 				throw new Error(
 					`Model "${targetModelFile}" is not installed. Download it in the Models tab first.`
 				);
@@ -1003,7 +984,7 @@ export class DictationController {
 
 		this.enqueueAudioPush(pcm16k);
 
-		if (isAutoDetect && this.installedModelsCache.has(TINYASR_LID_FILE)) {
+		if (isAutoDetect && this.modelLibrary.hasInstalled(TINYASR_LID_FILE)) {
 			if (!this.pendingLidPromise) {
 				this.pendingLidPromise = this.maybeStepLanguageDetection().finally(() => {
 					this.pendingLidPromise = null;
@@ -1129,7 +1110,7 @@ export class DictationController {
 	private async ensureEngineInitialized(): Promise<void> {
 		if (this.engine.isInitialized()) return;
 
-		if (!this.installedModelsCache.has(TINYASR_VAD_FILE)) {
+		if (!this.modelLibrary.hasInstalled(TINYASR_VAD_FILE)) {
 			throw new Error(`Required Silero VAD file (${TINYASR_VAD_FILE}) is not installed.`);
 		}
 
@@ -1139,10 +1120,10 @@ export class DictationController {
 		const vadBytes = await this.modelStorage.readModel(TINYASR_VAD_FILE);
 		const paraBytes =
 			this.plugin.settings.enableParagraphing &&
-			this.installedModelsCache.has(TINYASR_PARA_FILE)
+			this.modelLibrary.hasInstalled(TINYASR_PARA_FILE)
 				? await this.modelStorage.readModel(TINYASR_PARA_FILE).catch(() => null)
 				: null;
-		const lidBytes = this.installedModelsCache.has(TINYASR_LID_FILE)
+		const lidBytes = this.modelLibrary.hasInstalled(TINYASR_LID_FILE)
 			? await this.modelStorage.readModel(TINYASR_LID_FILE).catch(() => null)
 			: null;
 
