@@ -89,6 +89,24 @@ describe("AudioCaptureAdapter", () => {
 		await expect(adapter.start({ onChunk: () => {} })).rejects.toThrow(/permission was denied/i);
 	});
 
+	it("reports a clear error when no microphone device is available", async () => {
+		vi.stubGlobal("navigator", {
+			mediaDevices: {
+				getUserMedia: vi.fn().mockRejectedValue(new DOMException("Missing device", "NotFoundError")),
+			},
+		});
+		class MinimalAudioContext {
+			state = "running";
+			close = vi.fn().mockResolvedValue(undefined);
+		}
+		(window as any).AudioContext = MinimalAudioContext;
+
+		const adapter = new AudioCaptureAdapter();
+		await expect(adapter.start({ onChunk: () => {} })).rejects.toThrow(
+			"No microphone input device was found."
+		);
+	});
+
 	it("loads AudioWorklet via Data URI when Blob URL fails and handles silent-mic auto recovery", async () => {
 		const stopTrack = vi.fn();
 		const mockStream = {
@@ -197,6 +215,7 @@ describe("AudioCaptureAdapter branch coverage", () => {
 			state: "running" as AudioContextState | "interrupted",
 			sampleRate: 48000,
 			resume: vi.fn().mockResolvedValue(undefined),
+			suspend: vi.fn().mockResolvedValue(undefined),
 			close: vi.fn().mockResolvedValue(undefined),
 			addEventListener: vi.fn((type: string, fn: () => void) => {
 				const arr = ctxListeners.get(type) ?? [];
@@ -250,6 +269,52 @@ describe("AudioCaptureAdapter branch coverage", () => {
 			},
 		};
 	}
+
+	it("pauses and resumes the current capture graph without forwarding chunks while paused", async () => {
+		const env = createMockCaptureEnvironment();
+		Object.defineProperty(navigator, "mediaDevices", {
+			configurable: true,
+			value: {
+				getUserMedia: vi.fn().mockResolvedValue(env.mockStream),
+				enumerateDevices: vi.fn().mockResolvedValue([]),
+			},
+		});
+
+		const adapter = new AudioCaptureAdapter();
+		const onChunk = vi.fn();
+		await adapter.pause();
+		await adapter.resume();
+		await adapter.start({ onChunk }, { processingMode: "processed" });
+		expect(adapter.isPaused()).toBe(false);
+
+		const frame = { inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.2) } };
+		env.getScriptProcessor()?.onaudioprocess?.(frame);
+		const chunksBeforePause = onChunk.mock.calls.length;
+		expect(chunksBeforePause).toBeGreaterThan(0);
+
+		env.ctxInstance.suspend.mockRejectedValueOnce(new Error("Suspend failed"));
+		await expect(adapter.pause()).rejects.toThrow("Suspend failed");
+		expect(adapter.isPaused()).toBe(false);
+
+		await adapter.pause();
+		expect(adapter.isPaused()).toBe(true);
+		await adapter.pause();
+		expect(env.ctxInstance.suspend).toHaveBeenCalledTimes(2);
+		env.getScriptProcessor()?.onaudioprocess?.(frame);
+		expect(onChunk).toHaveBeenCalledTimes(chunksBeforePause);
+
+		env.ctxInstance.state = "suspended";
+		await adapter.resume();
+		expect(adapter.isPaused()).toBe(false);
+		expect(env.ctxInstance.resume).toHaveBeenCalledTimes(1);
+		await adapter.resume();
+		expect(env.ctxInstance.resume).toHaveBeenCalledTimes(1);
+		env.getScriptProcessor()?.onaudioprocess?.(frame);
+		expect(onChunk.mock.calls.length).toBeGreaterThan(chunksBeforePause);
+
+		await adapter.stop();
+		expect(adapter.isPaused()).toBe(false);
+	});
 
 	it("retries without deviceId when getUserMedia throws OverconstrainedError", async () => {
 		const env = createMockCaptureEnvironment();

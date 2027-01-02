@@ -2,6 +2,9 @@
 
 All notable changes to **Liber Voice** (`liber-stt`) are documented in this file.
 
+## [1.5.6] - 2027-01-02
+- **Pause/resume regression coverage**: Verified the pause and resume controls keep the current recording and TinyASR session alive until Stop finalizes it.
+
 ## [1.5.5] - 2027-01-01
 - **Controller decomposition**: Extracted WAV clip storage and preview lifecycle, transcript reduction/editing, and TinyLID checkpoint coordination into focused services without changing the controller facade.
 - **Test suite organization**: Split view coverage into focused Dictation, Transcribe/Models, and Sidebar suites; retained at least 95% statement coverage and removed React `act(...)` warnings from the lifecycle test.

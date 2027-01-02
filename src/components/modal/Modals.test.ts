@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { App } from "obsidian";
+import { App, Notice } from "obsidian";
+import { BaseModal } from "./BaseModal";
 import { VaultAudioPathModal } from "./VaultAudioPathModal";
 import { ConfirmModal } from "./ConfirmModal";
 import { FolderSuggestModal } from "./FolderSuggestModal";
@@ -51,20 +52,49 @@ describe("Modals", () => {
 		const app = new App();
 		const audioFile = await app.vault.createBinary("Audio/clip.wav", new Uint8Array([1, 2]).buffer);
 		const getFiles = vi.spyOn(app.vault, "getFiles");
+		app.workspace.setActiveView({ file: audioFile });
 
 		const modal = new VaultAudioPathModal(app as any);
 		const pickPromise = modal.prompt();
 		const pathInput = modal.contentEl.querySelector("input");
 		expect(pathInput).toBeTruthy();
-		pathInput!.value = "Audio/clip.wav";
+		expect(pathInput!.value).toBe("Audio/clip.wav");
+		pathInput!.value = " Audio\\clip.wav ";
 		modal.contentEl.querySelector("button")?.dispatchEvent(new Event("click"));
 		await expect(pickPromise).resolves.toBe(audioFile);
 		expect(getFiles).not.toHaveBeenCalled();
 
+		const invalidModal = new VaultAudioPathModal(app as any);
+		const invalidPromise = invalidModal.prompt();
+		const invalidInput = invalidModal.contentEl.querySelector("input");
+		invalidInput!.value = "";
+		invalidModal.contentEl.querySelector("button")?.dispatchEvent(new Event("click"));
+		expect(Notice.lastMessage).toBeTruthy();
+		invalidModal.contentEl.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		invalidInput!.value = "Notes/readme.md";
+		await app.vault.createBinary("Notes/readme.md", new TextEncoder().encode("Note").buffer);
+		invalidModal.contentEl.querySelector("button")?.dispatchEvent(new Event("click"));
+		expect(Notice.lastMessage).toBeTruthy();
+		invalidModal.contentEl.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		await expect(invalidPromise).resolves.toBeNull();
+
 		const cancelModal = new VaultAudioPathModal(app as any);
 		const cancelPromise = cancelModal.prompt();
-		cancelModal.close();
+		cancelModal.contentEl.querySelectorAll("button")[1]?.dispatchEvent(new Event("click"));
 		await expect(cancelPromise).resolves.toBeNull();
+
+		const closeModal = new VaultAudioPathModal(app as any);
+		const closePromise = closeModal.prompt();
+		closeModal.close();
+		await expect(closePromise).resolves.toBeNull();
+	});
+
+	it("BaseModal uses its default null cancel value", async () => {
+		class DefaultCancelModal extends BaseModal<string | null> {}
+		const modal = new DefaultCancelModal(new App(), "Default cancel");
+		const result = modal.prompt();
+		modal.close();
+		await expect(result).resolves.toBeNull();
 	});
 
 	it("FolderSuggestModal uses explicit folder suggestions and resolves choice or null", async () => {

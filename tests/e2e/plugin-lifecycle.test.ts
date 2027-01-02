@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
@@ -9,11 +9,15 @@ import { VIEW_TYPE_STT } from "@/views/SttSidebarView";
 import { SttRoot } from "@/components/root/SttRoot";
 
 describe("E2E: Liber Voice Plugin Lifecycle & UI", () => {
+	afterEach(() => vi.restoreAllMocks());
+
 	it("registers commands, ribbon, view, settings tab, and renders React tabs cleanly", async () => {
 		const app = new App();
 		const plugin = new LiberVoicePlugin(app as any, { id: "liber-voice", version: "1.5.0" });
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
 
 		await plugin.onload();
+		expect(fetchSpy).not.toHaveBeenCalled();
 
 		expect(plugin.commands.some((c) => c.id === "toggle-dictation")).toBe(true);
 		expect(plugin.commands.some((c) => c.id === "dictate-to-cursor")).toBe(true);
@@ -72,11 +76,12 @@ describe("E2E: Liber Voice Plugin Lifecycle & UI", () => {
 		await act(async () => {
 			await user.click(screen.getByRole("button", { name: /^transcribe file$/i }));
 		});
-		expect(screen.getByRole("button", { name: /pick vault audio file/i })).toBeTruthy();
+		expect(screen.getByRole("button", { name: /enter vault audio path/i })).toBeTruthy();
 
 		await act(async () => {
 			plugin.onunload();
 			await Promise.resolve();
 		});
+		fetchSpy.mockRestore();
 	});
 });
