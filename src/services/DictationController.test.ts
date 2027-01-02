@@ -519,8 +519,15 @@ describe("DictationController extended workflows", () => {
 
 		// Test explicit saveRecordedAudioToVault (deduplicated) + Daily Note embed + discardRecordedAudio
 		expect(await controller.saveRecordedAudioToVault()).toBeNull();
-		const internals = controller as unknown as { recordedChunks: Float32Array[] };
-		internals.recordedChunks = [new Float32Array(1600).fill(0.1)];
+		const internals = controller as unknown as {
+			audioSession: {
+				begin: () => void;
+				acceptChunk: (chunk: Float32Array) => boolean;
+				deactivate: () => void;
+			};
+		};
+		internals.audioSession.begin();
+		internals.audioSession.acceptChunk(new Float32Array(1600).fill(0.1));
 		plugin.settings.audioClipsFolder = "Saved Clips";
 		plugin.settings.embedAudioLink = true;
 		(controller as unknown as { patchSnapshot: (p: Record<string, unknown>) => void }).patchSnapshot({
@@ -553,7 +560,7 @@ describe("DictationController extended workflows", () => {
 		expect(controller.getSnapshot().fullText).toBe("Important voice memo.");
 
 		// Unsafe traversal folder path prevents writing WAV outside vault
-		internals.recordedChunks = [new Float32Array(1600).fill(0.1)];
+		internals.audioSession.acceptChunk(new Float32Array(1600).fill(0.1));
 		plugin.settings.audioClipsFolder = "../outside-vault";
 		expect(await controller.saveRecordedAudioToVault()).toBeNull();
 
@@ -574,7 +581,7 @@ describe("DictationController extended workflows", () => {
 			10
 		);
 		(controller as unknown as { historyEntries: typeof added }).historyEntries = added;
-		(controller as unknown as { sessionActive: boolean }).sessionActive = false;
+		internals.audioSession.deactivate();
 		(controller as unknown as { patchSnapshot: (p: Record<string, unknown>) => void }).patchSnapshot({
 			committedWords: [
 				{ text: "Meet", start: 0, end: 0.3 },

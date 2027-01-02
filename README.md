@@ -210,7 +210,7 @@ flowchart LR
 ### Architecture Layers
 1. **Microphone & Audio Capture ([`src/audio/`](src/audio/index.ts))**: `PlatformCapabilities`, `Resampler`, `AudioCaptureAdapter`, `AudioFileDecoder`.
 2. **TinyASR WASM & Storage ([`src/inference/`](src/inference/index.ts))**: `TinyAsrWasmBindings`, `TinyAsrWorkerScript`, `TinyAsrEngine`, `ModelStorageService`.
-3. **Editor, Services & Utils ([`src/editor/`](src/editor/index.ts), [`src/services/`](src/services/index.ts), [`src/utils/`](src/utils/path.ts))**: `EditorIntegrationService`, `DailyNoteExportService`, `ContextBiasService`, `TranscriptFormatter`, `DictationController`, `DictationHistoryService`, `WakeLockService`, `ViewSetupService`, `path.ts`, `gzip.ts`.
+3. **Editor, Services & Utils ([`src/editor/`](src/editor/index.ts), [`src/services/`](src/services/index.ts), [`src/utils/`](src/utils/path.ts))**: `EditorIntegrationService`, `DailyNoteExportService`, `ContextBiasService`, `TranscriptFormatter`, `DictationController`, `DictationAudioSession`, `ModelLibraryService`, `DictationHistoryService`, `WakeLockService`, `ViewSetupService`, `path.ts`, `gzip.ts`.
 4. **UI & Settings ([`src/views/`](src/views/SttSidebarView.ts), [`src/components/`](src/components/index.ts), [`src/settings/`](src/settings/SettingTab.ts))**: `SttSidebarView`, `SttRoot`, `DictationView`, `TranscribeView`, `ModelsView`, `AudioPlayerBar`, `TimestampedTranscript`, `ConfirmModal`, `VaultAudioPathModal`, `FolderSuggestModal`, `SttSettingTab`.
 
 ### Commands
