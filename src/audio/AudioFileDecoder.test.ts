@@ -75,6 +75,71 @@ describe("AudioFileDecoder", () => {
 		const pcm = await decodeAudioBufferTo16kPcm(new ArrayBuffer(8), "mp3");
 		expect(pcm).toEqual(renderedChannel);
 	});
+
+	it("falls back to Web Audio for compressed WAV and tolerates context-close failures", async () => {
+		const channel = Float32Array.from([0.25, -0.25]);
+		class FallbackDecodeCtx {
+			state = "running";
+			decodeAudioData = vi.fn().mockResolvedValue({
+				numberOfChannels: 1,
+				sampleRate: 16000,
+				duration: 2 / 16000,
+				getChannelData: () => channel,
+			});
+			close = vi.fn().mockRejectedValue(new Error("already closed"));
+		}
+		(window as any).AudioContext = FallbackDecodeCtx;
+		vi.stubGlobal("OfflineAudioContext", undefined);
+
+		const pcm = await decodeAudioBufferTo16kPcm(new ArrayBuffer(8), "wav");
+		expect(pcm).toEqual(channel);
+	});
+
+	it("reports non-iOS decode errors without closing an already-closed context", async () => {
+		const previousIos = Platform.isIosApp;
+		const closeSpy = vi.fn();
+		Platform.isIosApp = false;
+		class ClosedDecodeCtx {
+			state = "closed";
+			decodeAudioData = vi.fn().mockRejectedValue(new Error("codec failure"));
+			close = closeSpy;
+		}
+		(window as any).AudioContext = ClosedDecodeCtx;
+
+		try {
+			await expect(decodeAudioBufferTo16kPcm(new ArrayBuffer(8), "mp3")).rejects.toThrow(
+				"Could not decode audio file (.mp3): codec failure"
+			);
+			expect(closeSpy).not.toHaveBeenCalled();
+		} finally {
+			Platform.isIosApp = previousIos;
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("falls back to manual resampling if OfflineAudioContext rendering fails", async () => {
+		const channel = Float32Array.from([0.5, 0.5, -0.5, -0.5]);
+		class OkDecodeCtx {
+			state = "running";
+			decodeAudioData = vi.fn().mockResolvedValue({
+				numberOfChannels: 1,
+				sampleRate: 16000,
+				duration: 4 / 16000,
+				getChannelData: () => channel,
+			});
+			close = vi.fn().mockResolvedValue(undefined);
+		}
+		class FailedOfflineCtx {
+			destination = {};
+			createBufferSource = vi.fn(() => ({ buffer: null, connect: vi.fn(), start: vi.fn() }));
+			startRendering = vi.fn().mockRejectedValue(new Error("render failed"));
+		}
+		(window as any).AudioContext = OkDecodeCtx;
+		vi.stubGlobal("OfflineAudioContext", FailedOfflineCtx);
+
+		const pcm = await decodeAudioBufferTo16kPcm(new ArrayBuffer(8), "m4a");
+		expect(pcm).toEqual(channel);
+	});
 });
 
 
