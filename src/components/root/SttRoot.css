@@ -98,14 +98,6 @@ body .view-content.liber-voice,
 	margin-bottom: 12px;
 }
 
-.liber-voice-clipboard-hidden {
-	position: fixed;
-	left: -9999px;
-	top: -9999px;
-	opacity: 0;
-	pointer-events: none;
-}
-
 .status-bar-item.liber-voice-status-bar {
 	cursor: pointer;
 	padding: 0 8px;

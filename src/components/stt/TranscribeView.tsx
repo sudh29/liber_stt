@@ -3,8 +3,8 @@ import { formatLanguageDisplayName } from "@/constants";
 import { formatTinyAsrWords } from "@/editor";
 import type { DictationHistoryEntry, DictationSnapshot } from "@/types";
 import { t } from "@/utils/i18n/i18n";
-import { copyTextToClipboard } from "@/utils/ui/clipboard";
 import { AudioPlayerBar } from "@/components/shared/AudioPlayerBar";
+import { ManualCopyDialog } from "@/components/shared/ManualCopyDialog";
 import { TimestampedTranscript } from "./TimestampedTranscript";
 import "./TranscribeView.css";
 
@@ -37,6 +37,7 @@ export function TranscribeView({
 	const audioRef = React.useRef<HTMLAudioElement>(null);
 	const [isDragOver, setIsDragOver] = React.useState(false);
 	const [activeTimeSec, setActiveTimeSec] = React.useState<number | null>(null);
+	const [manualCopyText, setManualCopyText] = React.useState<string | null>(null);
 	const [isEditingResult, setIsEditingResult] = React.useState(false);
 	const [resultDraft, setResultDraft] = React.useState("");
 	const isBusy =
@@ -220,12 +221,7 @@ export function TranscribeView({
 						<button type="button" onClick={() => onCreateNote()}>
 							{t("transcribe.exportNewNote")}
 						</button>
-						<button
-							type="button"
-							onClick={() => {
-								void copyTextToClipboard(snapshot.fullText);
-							}}
-						>
+						<button type="button" onClick={() => setManualCopyText(snapshot.fullText)}>
 							{t("common.copy")}
 						</button>
 					</div>
@@ -262,12 +258,7 @@ export function TranscribeView({
 									<button type="button" onClick={() => onAppendDailyNote(item.text)}>
 										{t("dictate.appendDailyNote")}
 									</button>
-									<button
-										type="button"
-										onClick={() => {
-											void copyTextToClipboard(item.text);
-										}}
-									>
+									<button type="button" onClick={() => setManualCopyText(item.text)}>
 										{t("common.copy")}
 									</button>
 								</div>
@@ -276,6 +267,9 @@ export function TranscribeView({
 					</ul>
 				)}
 			</div>
+			{manualCopyText !== null ? (
+				<ManualCopyDialog text={manualCopyText} onClose={() => setManualCopyText(null)} />
+			) : null}
 		</div>
 	);
 }
