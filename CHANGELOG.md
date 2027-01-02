@@ -2,6 +2,15 @@
 
 All notable changes to **Liber Voice** (`liber-stt`) are documented in this file.
 
+## [1.5.7] - 2027-01-02
+- **Pinned TinyASR runtime integrity**: Verify the 38 language packs plus TinyLID and TinyPAR against upstream SHA-256 digests before installation.
+- **Bounded model downloads**: Cap model responses at 160 MiB and use a preallocated/growing stream buffer to avoid the previous chunks-plus-merged memory peak.
+- **Custom mirror hardening**: Reject local/private/reserved hosts and redirects; custom mirrors must support browser CORS.
+- **Dictation hot-path optimization**: Track captured samples incrementally so meter updates no longer scan every recorded chunk.
+
+## [1.5.6] - 2027-01-02
+- **Pause/resume regression coverage**: Verified the pause and resume controls keep the current recording and TinyASR session alive until Stop finalizes it.
+
 ## [1.5.5] - 2027-01-01
 - **Controller decomposition**: Extracted WAV clip storage and preview lifecycle, transcript reduction/editing, and TinyLID checkpoint coordination into focused services without changing the controller facade.
 - **Test suite organization**: Split view coverage into focused Dictation, Transcribe/Models, and Sidebar suites; retained at least 95% statement coverage and removed React `act(...)` warnings from the lifecycle test.

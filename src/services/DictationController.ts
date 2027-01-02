@@ -40,8 +40,10 @@ import type {
 } from "@/types";
 import { t, tWithParams } from "@/utils/i18n/i18n";
 import { AudioClipStorageService } from "./AudioClipStorageService";
+import { DictationAudioSession } from "./DictationAudioSession";
 import { DictationHistoryService } from "./DictationHistoryService";
 import { LanguageDetectionCoordinator } from "./LanguageDetectionCoordinator";
+import { ModelLibraryService } from "./ModelLibraryService";
 import { applyTranscriptReplace, applyWordEdit, reduceTinyAsrEvents } from "./TranscriptEditHelper";
 import { WakeLockService } from "./WakeLockService";
 
@@ -71,22 +73,17 @@ export class DictationController {
 	private snapshot: DictationSnapshot;
 	private listeners = new Set<(snapshot: DictationSnapshot) => void>();
 	private downloadListeners = new Set<(progress: ModelDownloadProgress | null) => void>();
-	private installedModelsCache = new Set<string>();
+	private readonly modelLibrary: ModelLibraryService;
+	private readonly audioSession: DictationAudioSession;
 	private historyEntries: DictationHistoryEntry[] = [];
 	private capabilities: PlatformCapabilitiesReport | null = null;
 
-	// Active dictation session buffers
-	private recordedChunks: Float32Array[] = [];
-	private preSessionBuffer: Float32Array[] = [];
-	private sessionReady = false;
-	private sessionActive = false;
+	// Active transcription language/model identity
 	private sessionLang = "en";
 	private sessionModelFile = "en-ru-uk.tzf";
 	private sessionInsertionMode: InsertionMode | null = null;
 	private conflictNoticeShown = false;
 	private pendingModelsTab = false;
-	private activeDownloadAbort: AbortController | null = null;
-	private pushChain: Promise<void> = Promise.resolve();
 	private pendingLidPromise: Promise<void> | null = null;
 	private missingModelHandler?: (modelFile: string) => void;
 	private openSidebarHandler?: () => void | Promise<void>;
@@ -96,6 +93,20 @@ export class DictationController {
 		private readonly plugin: DictationPluginHost
 	) {
 		this.modelStorage = new ModelStorageService(app, plugin);
+		this.modelLibrary = new ModelLibraryService(
+			this.modelStorage,
+			() => ({
+				mirror: this.plugin.settings.modelMirror,
+				customMirrorUrl: this.plugin.settings.customMirrorUrl,
+			}),
+			(progress) => this.emitDownload(progress),
+			() => this.emitSnapshot()
+		);
+		this.audioSession = new DictationAudioSession(
+			this.audioCapture,
+			this.engine,
+			(events) => this.applyTinyAsrEvents(events)
+		);
 		this.editorService = new EditorIntegrationService(app);
 		this.contextService = new ContextBiasService(app);
 		this.dailyNoteService = new DailyNoteExportService(app);
@@ -103,8 +114,8 @@ export class DictationController {
 		this.audioClipStorage = new AudioClipStorageService(app);
 		this.languageDetection = new LanguageDetectionCoordinator({
 			engine: this.engine,
-			getRecordedChunks: () => this.recordedChunks,
-			getInstalledModels: () => this.installedModelsCache,
+			getRecordedChunks: () => this.audioSession.getRecordedChunks(),
+			getInstalledModels: () => this.modelLibrary.getInstalledNames(),
 			getSessionLanguage: () => this.sessionLang,
 			getRecentVariantByLang: () => this.plugin.settings.recentVariantByLang,
 			saveSettings: () => this.plugin.saveSettings(),
@@ -194,7 +205,7 @@ export class DictationController {
 	}
 
 	getInstalledModelNames(): Set<string> {
-		return new Set(this.installedModelsCache);
+		return this.modelLibrary.getInstalledNames();
 	}
 
 	getCapabilities(): PlatformCapabilitiesReport | null {
@@ -203,13 +214,12 @@ export class DictationController {
 
 	/** Refreshes cached model presence, capabilities, audio input devices, and history. */
 	async refreshLocalState(): Promise<void> {
-		const [installed, history, caps, mics] = await Promise.all([
-			this.modelStorage.listInstalledModels(),
+		const [, history, caps, mics] = await Promise.all([
+			this.modelLibrary.refresh(),
 			this.historyService.loadHistory(),
 			detectPlatformCapabilities(),
 			this.audioCapture.listInputDevices(),
 		]);
-		this.installedModelsCache = new Set(installed.map((m) => m.file));
 		this.historyEntries = history;
 		this.capabilities = caps;
 		this.patchSnapshot({ availableMicrophones: mics });
@@ -234,15 +244,13 @@ export class DictationController {
 	}
 
 	async listInstalledModels(): Promise<InstalledModelInfo[]> {
-		const items = await this.modelStorage.listInstalledModels();
-		this.installedModelsCache = new Set(items.map((i) => i.file));
-		return items;
+		return await this.modelLibrary.refresh();
 	}
 
 	hasRequiredModelsLocally(langSetting = this.plugin.settings.defaultLanguage): boolean {
-		const hasVad = this.installedModelsCache.has(TINYASR_VAD_FILE);
+		const hasVad = this.modelLibrary.hasInstalled(TINYASR_VAD_FILE);
 		const modelFile = this.resolveTargetModelFile(langSetting);
-		return hasVad && this.installedModelsCache.has(modelFile);
+		return hasVad && this.modelLibrary.hasInstalled(modelFile);
 	}
 
 	resolveTargetModelFile(langSetting = this.plugin.settings.defaultLanguage): string {
@@ -267,38 +275,19 @@ export class DictationController {
 	}
 
 	async downloadModelFile(file: string): Promise<void> {
-		const controller = new AbortController();
-		this.activeDownloadAbort = controller;
 		try {
-			await this.modelStorage.downloadModel(file, {
-				mirror: this.plugin.settings.modelMirror,
-				customMirrorUrl: this.plugin.settings.customMirrorUrl,
-				signal: controller.signal,
-				onProgress: (p) => this.emitDownload(p),
-			});
-			this.installedModelsCache.add(file.replace(/\.gz$/i, ""));
-			this.emitDownload(null);
-			this.emitSnapshot();
+			const downloaded = await this.modelLibrary.download(file);
+			if (!downloaded) return;
 			new Notice(tWithParams("notice.modelDownloaded", { file: file.replace(/\.gz$/i, "") }));
 		} catch (error) {
-			this.emitDownload(null);
-			if (error instanceof DOMException && error.name === "AbortError") {
-				return;
-			}
 			const detail = error instanceof Error ? error.message : String(error);
 			new Notice(tWithParams("notice.modelDownloadFailed", { detail }), 6000);
 			throw error;
-		} finally {
-			if (this.activeDownloadAbort === controller) {
-				this.activeDownloadAbort = null;
-			}
 		}
 	}
 
 	cancelActiveDownload(): void {
-		this.activeDownloadAbort?.abort();
-		this.activeDownloadAbort = null;
-		this.emitDownload(null);
+		this.modelLibrary.cancelDownload();
 	}
 
 	async downloadRequiredModelsForLanguage(
@@ -312,18 +301,18 @@ export class DictationController {
 			errorMessage: null,
 		});
 		try {
-			if (!this.installedModelsCache.has(TINYASR_VAD_FILE)) {
+			if (!this.modelLibrary.hasInstalled(TINYASR_VAD_FILE)) {
 				await this.downloadModelFile(TINYASR_VAD_FILE);
 			}
 			const modelFile = this.resolveTargetModelFile(langSetting);
-			if (!this.installedModelsCache.has(modelFile)) {
+			if (!this.modelLibrary.hasInstalled(modelFile)) {
 				await this.downloadModelFile(modelFile);
 			}
 			if (includeOptionalHelpers) {
-				if (this.plugin.settings.enableParagraphing && !this.installedModelsCache.has(TINYASR_PARA_FILE)) {
+				if (this.plugin.settings.enableParagraphing && !this.modelLibrary.hasInstalled(TINYASR_PARA_FILE)) {
 					await this.downloadModelFile(TINYASR_PARA_FILE);
 				}
-				if (langSetting === "auto" && !this.installedModelsCache.has(TINYASR_LID_FILE)) {
+				if (langSetting === "auto" && !this.modelLibrary.hasInstalled(TINYASR_LID_FILE)) {
 					await this.downloadModelFile(TINYASR_LID_FILE);
 				}
 			}
@@ -342,19 +331,14 @@ export class DictationController {
 	}
 
 	async importLocalModelFile(file: string, bytes: ArrayBuffer | Uint8Array): Promise<void> {
-		await this.modelStorage.saveModel(file, bytes);
-		const clean = file.replace(/\.gz$/i, "");
-		this.installedModelsCache.add(clean);
-		this.emitSnapshot();
+		await this.modelLibrary.importLocalFile(file, bytes);
 	}
 
 	async deleteModelFile(file: string): Promise<void> {
 		if (this.engine.isModelLoaded(file)) {
 			await this.engine.unloadModel(file);
 		}
-		await this.modelStorage.deleteModel(file);
-		this.installedModelsCache.delete(file);
-		this.emitSnapshot();
+		await this.modelLibrary.deleteFile(file);
 	}
 
 	async toggleDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
@@ -372,7 +356,7 @@ export class DictationController {
 	async pauseDictation(): Promise<void> {
 		if (!this.sessionActive || this.snapshot.status !== "listening") return;
 		try {
-			await this.audioCapture.pause();
+			await this.audioSession.pauseCapture();
 		} catch (error) {
 			new Notice(error instanceof Error ? error.message : String(error), 4000);
 			return;
@@ -389,7 +373,7 @@ export class DictationController {
 	async resumeDictation(): Promise<void> {
 		if (!this.sessionActive || this.snapshot.status !== "paused") return;
 		try {
-			await this.audioCapture.resume();
+			await this.audioSession.resumeCapture();
 		} catch (error) {
 			new Notice(error instanceof Error ? error.message : String(error), 4000);
 			return;
@@ -410,9 +394,8 @@ export class DictationController {
 	async startDictation(options?: { insertionModeOverride?: InsertionMode }): Promise<void> {
 		if (this.sessionActive) return;
 
-		if (this.installedModelsCache.size === 0) {
-			const installed = await this.modelStorage.listInstalledModels();
-			this.installedModelsCache = new Set(installed.map((m) => m.file));
+		if (!this.modelLibrary.hasAnyInstalled()) {
+			await this.modelLibrary.refresh();
 		}
 
 		const langSetting = this.plugin.settings.defaultLanguage || "en";
@@ -420,8 +403,8 @@ export class DictationController {
 		const startLang = isAuto ? this.getLastRememberedLanguage() : langSetting;
 		const modelFile = this.resolveTargetModelFile(langSetting);
 
-		if (!this.installedModelsCache.has(TINYASR_VAD_FILE) || !this.installedModelsCache.has(modelFile)) {
-			const missing = !this.installedModelsCache.has(modelFile) ? modelFile : TINYASR_VAD_FILE;
+		if (!this.modelLibrary.hasInstalled(TINYASR_VAD_FILE) || !this.modelLibrary.hasInstalled(modelFile)) {
+			const missing = !this.modelLibrary.hasInstalled(modelFile) ? modelFile : TINYASR_VAD_FILE;
 			const spec = findModelByFile(modelFile);
 			const msg = tWithParams("dictate.noModelPrompt", {
 				model: spec?.name ?? modelFile,
@@ -452,10 +435,7 @@ export class DictationController {
 			this.plugin.settings.enableContextBiasing
 		);
 
-		this.recordedChunks = [];
-		this.preSessionBuffer = [];
-		this.sessionReady = false;
-		this.sessionActive = true;
+		this.audioSession.begin();
 		this.sessionLang = resolveExactModelLanguageCode(
 			modelFile,
 			startLang,
@@ -463,7 +443,6 @@ export class DictationController {
 		);
 		this.sessionModelFile = modelFile;
 		this.languageDetection.reset();
-		this.pushChain = Promise.resolve();
 		this.pendingLidPromise = null;
 
 		this.wakeLock.setEnabled(this.plugin.settings.keepScreenAwake);
@@ -491,11 +470,11 @@ export class DictationController {
 		});
 
 		try {
-			await this.audioCapture.start(
+			await this.audioSession.startCapture(
 				{
 					onChunk: (pcm16k) => this.handleMicrophoneChunk(pcm16k, isAuto),
 					onMeter: (meter) => {
-						const totalSamples = this.recordedChunks.reduce((acc, c) => acc + c.length, 0);
+						const totalSamples = this.audioSession.getRecordedSampleCount();
 						this.patchSnapshot({
 							meter,
 							durationSec: totalSamples / TINYASR_SAMPLE_RATE,
@@ -531,11 +510,7 @@ export class DictationController {
 				context: noteContext,
 			});
 
-			const buffered = this.preSessionBuffer.splice(0);
-			this.sessionReady = true;
-			for (const chunk of buffered) {
-				this.enqueueAudioPush(chunk);
-			}
+			this.audioSession.markEngineReady();
 
 			const langDisplay = formatLanguageDisplayName(resolved);
 			const targetName = targetNotePath?.split("/").pop() ?? targetNotePath;
@@ -554,12 +529,12 @@ export class DictationController {
 				new Notice(t("notice.dictationStarted"), 2000);
 			}
 		} catch (error) {
-			this.sessionActive = false;
-			this.sessionReady = false;
+			this.audioSession.deactivate();
+			this.audioSession.markEngineFinished();
 			this.sessionInsertionMode = null;
 			this.conflictNoticeShown = false;
 			this.wakeLock.setActive(false);
-			await this.audioCapture.stop();
+			await this.audioSession.stopCapture();
 			const message = error instanceof Error ? error.message : String(error);
 			new Notice(message, 6000);
 			this.patchSnapshot({
@@ -573,7 +548,7 @@ export class DictationController {
 
 	async stopDictation(): Promise<void> {
 		if (!this.sessionActive) return;
-		this.sessionActive = false;
+		this.audioSession.deactivate();
 		this.wakeLock.setActive(false);
 
 		this.patchSnapshot({
@@ -582,11 +557,11 @@ export class DictationController {
 			meter: { ...INITIAL_METER },
 		});
 
-		await this.audioCapture.stop();
+		await this.audioSession.stopCapture();
 		if (this.pendingLidPromise) {
 			await this.pendingLidPromise;
 		}
-		await this.pushChain;
+		await this.audioSession.drainAudioPushes();
 
 		try {
 			if (
@@ -601,7 +576,7 @@ export class DictationController {
 				const finishEvents = await this.engine.finishSession();
 				this.applyTinyAsrEvents(finishEvents);
 			}
-			this.sessionReady = false;
+			this.audioSession.markEngineFinished();
 
 			const finalText = this.snapshot.fullText.trim();
 			let savedClip: TFile | null = null;
@@ -720,7 +695,7 @@ export class DictationController {
 			let targetLang = langSetting === "auto" ? this.getLastRememberedLanguage() : langSetting;
 			let targetModelFile = this.resolveTargetModelFile(langSetting);
 
-			if (langSetting === "auto" && this.installedModelsCache.has(TINYASR_LID_FILE)) {
+			if (langSetting === "auto" && this.modelLibrary.hasInstalled(TINYASR_LID_FILE)) {
 				const speech = extractSpeechFrames16k(pcm16k);
 				const clipSec = Math.min(30, speech.length / TINYASR_SAMPLE_RATE);
 				if (clipSec >= 0.5) {
@@ -742,7 +717,7 @@ export class DictationController {
 				}
 			}
 
-			if (!this.installedModelsCache.has(targetModelFile)) {
+			if (!this.modelLibrary.hasInstalled(targetModelFile)) {
 				throw new Error(
 					`Model "${targetModelFile}" is not installed. Download it in the Models tab first.`
 				);
@@ -885,7 +860,7 @@ export class DictationController {
 	}
 
 	discardRecordedAudio(): void {
-		this.recordedChunks = [];
+		this.audioSession.clearRecordedAudio();
 		this.revokeAudioPreviewUrl();
 		this.patchSnapshot({
 			hasRecordedAudio: false,
@@ -946,7 +921,7 @@ export class DictationController {
 	}
 
 	clearTranscript(): void {
-		this.recordedChunks = [];
+		this.audioSession.clearRecordedAudio();
 		this.revokeAudioPreviewUrl();
 		this.patchSnapshot({
 			committedWords: [],
@@ -972,13 +947,14 @@ export class DictationController {
 	}
 
 	async dispose(): Promise<void> {
-		this.sessionActive = false;
+		this.audioSession.deactivate();
+		this.audioSession.markEngineFinished();
 		this.sessionInsertionMode = null;
 		this.conflictNoticeShown = false;
 		this.cancelActiveDownload();
 		this.revokeAudioPreviewUrl();
 		this.wakeLock.destroy();
-		await this.audioCapture.stop();
+		await this.audioSession.stopCapture();
 		await this.engine.dispose();
 		this.listeners.clear();
 		this.downloadListeners.clear();
@@ -993,35 +969,15 @@ export class DictationController {
 	}
 
 	private handleMicrophoneChunk(pcm16k: Float32Array, isAutoDetect: boolean): void {
-		if (!this.sessionActive) return;
-		this.recordedChunks.push(pcm16k.slice());
+		if (!this.audioSession.acceptChunk(pcm16k)) return;
 
-		if (!this.sessionReady) {
-			this.preSessionBuffer.push(pcm16k);
-			return;
-		}
-
-		this.enqueueAudioPush(pcm16k);
-
-		if (isAutoDetect && this.installedModelsCache.has(TINYASR_LID_FILE)) {
+		if (isAutoDetect && this.modelLibrary.hasInstalled(TINYASR_LID_FILE)) {
 			if (!this.pendingLidPromise) {
 				this.pendingLidPromise = this.maybeStepLanguageDetection().finally(() => {
 					this.pendingLidPromise = null;
 				});
 			}
 		}
-	}
-
-	private enqueueAudioPush(pcm16k: Float32Array): void {
-		this.pushChain = this.pushChain
-			.then(async () => {
-				if (!this.sessionReady) return;
-				const events = await this.engine.pushAudio(pcm16k);
-				this.applyTinyAsrEvents(events);
-			})
-			.catch((err) => {
-				console.error("Audio push error:", err);
-			});
 	}
 
 	private applyTinyAsrEvents(events: readonly TinyAsrEvent[]): void {
@@ -1100,14 +1056,14 @@ export class DictationController {
 		this.sessionLang = exactLang;
 		this.sessionModelFile = modelFile;
 
-		await this.pushChain;
+		await this.audioSession.drainAudioPushes();
 
 		const events = await this.engine.replaySession({
 			modelFile,
 			lang: exactLang,
 			beam: this.plugin.settings.beamWidth,
 			lowCpu: this.plugin.settings.lowCpuMode,
-			chunks: this.recordedChunks,
+			chunks: [...this.recordedChunks],
 			finish: finishAfterReplay,
 			context: this.contextService.getActiveNoteContext(
 				this.plugin.settings.enableContextBiasing
@@ -1129,7 +1085,7 @@ export class DictationController {
 	private async ensureEngineInitialized(): Promise<void> {
 		if (this.engine.isInitialized()) return;
 
-		if (!this.installedModelsCache.has(TINYASR_VAD_FILE)) {
+		if (!this.modelLibrary.hasInstalled(TINYASR_VAD_FILE)) {
 			throw new Error(`Required Silero VAD file (${TINYASR_VAD_FILE}) is not installed.`);
 		}
 
@@ -1139,10 +1095,10 @@ export class DictationController {
 		const vadBytes = await this.modelStorage.readModel(TINYASR_VAD_FILE);
 		const paraBytes =
 			this.plugin.settings.enableParagraphing &&
-			this.installedModelsCache.has(TINYASR_PARA_FILE)
+			this.modelLibrary.hasInstalled(TINYASR_PARA_FILE)
 				? await this.modelStorage.readModel(TINYASR_PARA_FILE).catch(() => null)
 				: null;
-		const lidBytes = this.installedModelsCache.has(TINYASR_LID_FILE)
+		const lidBytes = this.modelLibrary.hasInstalled(TINYASR_LID_FILE)
 			? await this.modelStorage.readModel(TINYASR_LID_FILE).catch(() => null)
 			: null;
 
@@ -1189,6 +1145,18 @@ export class DictationController {
 	private patchSnapshot(patch: Partial<DictationSnapshot>): void {
 		this.snapshot = { ...this.snapshot, ...patch };
 		this.emitSnapshot();
+	}
+
+	private get recordedChunks(): readonly Float32Array[] {
+		return this.audioSession.getRecordedChunks();
+	}
+
+	private get sessionActive(): boolean {
+		return this.audioSession.isActive();
+	}
+
+	private get sessionReady(): boolean {
+		return this.audioSession.isEngineReady();
 	}
 
 	private emitSnapshot(): void {

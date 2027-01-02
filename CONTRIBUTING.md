@@ -30,4 +30,4 @@ Follow the engineering requirements in [`AGENTS.md`](AGENTS.md), especially:
 - Clean up workers, audio contexts, media streams, and listeners during unload/disposal.
 - Keep `isDesktopOnly` false and consider Android WebView and iPadOS/iOS WebKit when changing shared code.
 
-For changes affecting mobile capture or layout, include device QA details in the pull request or explain why device testing was not available.
+For changes affecting mobile capture or layout, follow the [device QA checklist](docs/DEVICE-QA.md) and include the results in the pull request, or explain why device testing was not available.

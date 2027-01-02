@@ -2,6 +2,7 @@ import { App, normalizePath, Plugin, requestUrl } from "obsidian";
 import {
 	findModelByFile,
 	getMirrorBaseUrl,
+	getTrustedTinyAsrRuntimeSha256,
 	TINYASR_GITHUB_MIRROR_BASE,
 	TINYASR_HUGGINGFACE_MIRROR_BASE,
 	TINYASR_LID_FILE,
@@ -19,6 +20,9 @@ import { DEFAULT_MAX_GUNZIP_BYTES, gunzipBytes } from "@/utils/gzip";
 import { sanitizeModelFilename, sanitizePluginSubdir } from "@/utils/path";
 
 const METADATA_FILENAME = "models-meta.json";
+const MAX_MODEL_DOWNLOAD_BYTES = DEFAULT_MAX_GUNZIP_BYTES;
+
+class ModelDownloadLimitError extends Error {}
 
 interface StoredModelMeta {
 	sizeBytes: number;
@@ -174,11 +178,23 @@ export class ModelStorageService {
 		return new Uint8Array(buf);
 	}
 
-	async saveModel(file: string, rawOrGzippedBytes: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
+	async saveModel(
+		file: string,
+		rawOrGzippedBytes: ArrayBuffer | Uint8Array,
+		expectedSha256?: string
+	): Promise<Uint8Array> {
 		await this.ensureModelsDirectory();
 		const cleanFile = sanitizeModelFilename(file);
 		const unpacked = await gunzipBytes(rawOrGzippedBytes, DEFAULT_MAX_GUNZIP_BYTES);
 		validateModelMagic(cleanFile, unpacked);
+		const sha256 = await computeSha256Hex(unpacked);
+		if (expectedSha256 && sha256 !== expectedSha256) {
+			throw new Error(
+				sha256
+					? `Model integrity check failed for "${cleanFile}".`
+					: `Cannot verify the trusted SHA-256 digest for "${cleanFile}" on this device.`
+			);
+		}
 		const targetPath = this.getModelPath(cleanFile);
 		const exactBuffer = unpacked.buffer.slice(
 			unpacked.byteOffset,
@@ -186,7 +202,6 @@ export class ModelStorageService {
 		) as ArrayBuffer;
 		await this.app.vault.adapter.writeBinary(targetPath, exactBuffer);
 
-		const sha256 = await computeSha256Hex(unpacked);
 		const metaMap = await this.readMetadataMap();
 		metaMap[cleanFile] = {
 			sizeBytes: unpacked.byteLength,
@@ -286,7 +301,7 @@ export class ModelStorageService {
 			onProgress?: (progress: ModelDownloadProgress) => void;
 		}
 	): Promise<Uint8Array> {
-		const cleanFile = file.replace(/\.gz$/i, "");
+		const cleanFile = sanitizeModelFilename(file.replace(/\.gz$/i, ""));
 		const estBytes = (findModelByFile(cleanFile)?.mb ?? 34) * 1e6;
 		const quota = await this.checkStorageQuota(estBytes);
 		if (!quota.ok && quota.availableBytes !== null) {
@@ -315,7 +330,8 @@ export class ModelStorageService {
 						url,
 						cleanFile,
 						options.signal,
-						options.onProgress
+						options.onProgress,
+						options.mirror !== "custom"
 					);
 					options.onProgress?.({
 						file: cleanFile,
@@ -323,7 +339,11 @@ export class ModelStorageService {
 						totalBytes: bytes.byteLength,
 						phase: "unpacking",
 					});
-					const unpacked = await this.saveModel(cleanFile, bytes);
+					const unpacked = await this.saveModel(
+						cleanFile,
+						bytes,
+						getTrustedTinyAsrRuntimeSha256(cleanFile)
+					);
 					return unpacked;
 				} catch (err) {
 					if (err instanceof DOMException && err.name === "AbortError") {
@@ -366,7 +386,8 @@ export class ModelStorageService {
 		url: string,
 		file: string,
 		signal?: AbortSignal,
-		onProgress?: (progress: ModelDownloadProgress) => void
+		onProgress?: (progress: ModelDownloadProgress) => void,
+		allowRequestUrlFallback = true
 	): Promise<Uint8Array> {
 		if (!url.startsWith("https://")) {
 			throw new Error("Refusing insecure non-HTTPS model download URL.");
@@ -381,23 +402,36 @@ export class ModelStorageService {
 						? 0.7 * 1e6
 						: (specMb ?? 34) * 1e6;
 
-		// Prefer streaming window.fetch when CORS permits for real-time byte progress;
-		// fall back to Obsidian's CORS-free requestUrl for mirrors/redirects (e.g. Hugging Face).
+		// Prefer streaming window.fetch for bounded buffering and byte progress.
+		// Only built-in mirrors may use requestUrl, which follows redirects internally.
 		const streamFetch =
 			typeof window !== "undefined" && typeof window.fetch === "function"
 				? window.fetch.bind(window)
 				: null;
 		if (streamFetch) {
 			try {
-				const response = await streamFetch(url, { signal });
+				const response = await streamFetch(url, {
+					signal,
+					redirect: allowRequestUrlFallback ? "follow" : "error",
+				});
 				if (!response.ok) {
 					throw new Error(`HTTP ${response.status} from ${url}`);
 				}
 				const contentLength = Number(response.headers.get("content-length") ?? 0);
+				if (Number.isFinite(contentLength) && contentLength > MAX_MODEL_DOWNLOAD_BYTES) {
+					await response.body?.cancel().catch(() => undefined);
+					throw new ModelDownloadLimitError(
+						`Model download exceeds the ${Math.floor(MAX_MODEL_DOWNLOAD_BYTES / (1024 * 1024))} MiB safety limit.`
+					);
+				}
 				const totalBytes = contentLength > 0 ? contentLength : fallbackTotal;
 
 				if (!response.body) {
-					const buf = new Uint8Array(await response.arrayBuffer());
+					const arrayBuffer = await response.arrayBuffer();
+					if (arrayBuffer.byteLength > MAX_MODEL_DOWNLOAD_BYTES) {
+						throw new ModelDownloadLimitError("Model download exceeds the configured safety limit.");
+					}
+					const buf = new Uint8Array(arrayBuffer);
 					onProgress?.({
 						file,
 						loadedBytes: buf.byteLength,
@@ -408,7 +442,11 @@ export class ModelStorageService {
 				}
 
 				const reader = response.body.getReader();
-				const chunks: Uint8Array[] = [];
+				const initialCapacity =
+					Number.isSafeInteger(contentLength) && contentLength > 0
+						? contentLength
+						: Math.min(256 * 1024, MAX_MODEL_DOWNLOAD_BYTES);
+				let buffer = new Uint8Array(initialCapacity);
 				let loadedBytes = 0;
 
 				onProgress?.({ file, loadedBytes: 0, totalBytes, phase: "downloading" });
@@ -416,29 +454,45 @@ export class ModelStorageService {
 					const { done, value } = await reader.read();
 					if (done) break;
 					if (value) {
-						chunks.push(value);
+						if (value.byteLength > MAX_MODEL_DOWNLOAD_BYTES - loadedBytes) {
+							void reader.cancel().catch(() => undefined);
+							throw new ModelDownloadLimitError("Model download exceeds the configured safety limit.");
+						}
+						const requiredBytes = loadedBytes + value.byteLength;
+						if (requiredBytes > buffer.byteLength) {
+							const capacity = Math.min(
+								MAX_MODEL_DOWNLOAD_BYTES,
+								Math.max(requiredBytes, buffer.byteLength * 2)
+							);
+							const expanded = new Uint8Array(capacity);
+							expanded.set(buffer.subarray(0, loadedBytes));
+							buffer = expanded;
+						}
+						buffer.set(value, loadedBytes);
 						loadedBytes += value.byteLength;
 						onProgress?.({ file, loadedBytes, totalBytes, phase: "downloading" });
 					}
 				}
-
-				const merged = new Uint8Array(loadedBytes);
-				let offset = 0;
-				for (const chunk of chunks) {
-					merged.set(chunk, offset);
-					offset += chunk.byteLength;
-				}
-				return merged;
+				return buffer.subarray(0, loadedBytes);
 			} catch (err) {
 				if (err instanceof DOMException && err.name === "AbortError") {
 					throw err;
 				}
+				if (err instanceof ModelDownloadLimitError) throw err;
 				if (err instanceof Error && err.message.startsWith("HTTP ")) {
 					throw err;
+				}
+				if (!allowRequestUrlFallback) {
+					throw new Error(
+						"Custom mirror downloads must support browser CORS and must not redirect."
+					);
 				}
 			}
 		}
 
+		if (!allowRequestUrlFallback) {
+			throw new Error("Custom mirror downloads require browser fetch with CORS support and no redirects.");
+		}
 		if (signal?.aborted) {
 			throw new DOMException("Aborted", "AbortError");
 		}
@@ -446,6 +500,9 @@ export class ModelStorageService {
 		const res = await requestUrl({ url, method: "GET" });
 		if (res.status >= 400) {
 			throw new Error(`HTTP ${res.status} from ${url}`);
+		}
+		if (res.arrayBuffer.byteLength > MAX_MODEL_DOWNLOAD_BYTES) {
+			throw new ModelDownloadLimitError("Model download exceeds the configured safety limit.");
 		}
 		const bytes = new Uint8Array(res.arrayBuffer);
 		onProgress?.({

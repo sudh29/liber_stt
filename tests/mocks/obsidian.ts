@@ -421,6 +421,10 @@ export class Workspace {
 		return this.activeView instanceof ctor ? (this.activeView as T) : null;
 	}
 
+	getActiveFile(): TFile | null {
+		return this.activeView?.file instanceof TFile ? this.activeView.file : null;
+	}
+
 	setActiveView(view: any): void {
 		this.activeView = view;
 	}

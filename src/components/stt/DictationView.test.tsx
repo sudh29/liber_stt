@@ -38,6 +38,86 @@ describe("DictationView", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("offers pause and resume actions while keeping the paused recording visible", async () => {
+		const onPauseDictation = vi.fn();
+		const onResumeDictation = vi.fn();
+		const onStopDictation = vi.fn();
+		const sameRecordingWords = [
+			{ text: "Same", start: 0, end: 0.2 },
+			{ text: "recording", start: 0.2, end: 0.6 },
+		];
+		const viewProps = {
+			settings: { ...DEFAULT_SETTINGS },
+			installedModels: new Set([TINYASR_VAD_FILE, TINYASR_PARA_FILE, TINYASR_LID_FILE, "en-ru-uk.tzf"]),
+			downloadProgress: null,
+			capabilities: makeCapabilities(),
+			hasRequiredModels: true,
+			targetModelFile: "en-ru-uk.tzf",
+			onToggleDictation: vi.fn(),
+			onStopDictation,
+			onPauseDictation,
+			onResumeDictation,
+			onSelectLanguage: vi.fn(),
+			onSelectMicrophone: vi.fn(),
+			onRefreshMicrophones: vi.fn(),
+			onDownloadRequired: vi.fn(),
+			onCancelDownload: vi.fn(),
+			onInsertAtCursor: vi.fn(),
+			onAppendDailyNote: vi.fn(),
+			onCreateNote: vi.fn(),
+			onSaveWav: vi.fn(),
+			onClear: vi.fn(),
+			onOpenModelsTab: vi.fn(),
+		};
+
+		root = createRoot(container);
+		await act(async () => {
+			root!.render(
+				<DictationView
+					{...viewProps}
+					snapshot={makeSnapshot({
+						status: "listening",
+						fullText: "Same recording",
+						committedWords: sameRecordingWords,
+					})}
+				/>
+			);
+		});
+
+		const pauseButton = container.querySelector('button[aria-label="Pause"]');
+		expect(pauseButton).not.toBeNull();
+		await act(async () => {
+			fireEvent.click(pauseButton!);
+		});
+		expect(onPauseDictation).toHaveBeenCalledTimes(1);
+
+		await act(async () => {
+			root!.render(
+				<DictationView
+					{...viewProps}
+					snapshot={makeSnapshot({
+						status: "paused",
+						fullText: "Same recording",
+						committedWords: sameRecordingWords,
+					})}
+				/>
+			);
+		});
+		expect(container.textContent).toContain("Same recording");
+		const resumeButton = container.querySelector('button[aria-label="Resume"]');
+		expect(resumeButton).not.toBeNull();
+		await act(async () => {
+			fireEvent.click(resumeButton!);
+		});
+		expect(onResumeDictation).toHaveBeenCalledTimes(1);
+
+		const stopButton = container.querySelector('button[aria-label="Stop dictation"]');
+		expect(stopButton).not.toBeNull();
+		await act(async () => {
+			fireEvent.click(stopButton!);
+		});
+		expect(onStopDictation).toHaveBeenCalledTimes(1);
+	});
 
 	it("renders DictationView setup prompt when models are missing and supports download/cancel", async () => {
 		const onDownloadRequired = vi.fn();

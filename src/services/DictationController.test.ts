@@ -25,6 +25,52 @@ function createMockLidBytes(): Uint8Array {
 }
 
 describe("DictationController", () => {
+	it("pauses and resumes the same recording without restarting the TinyASR session", async () => {
+		const app = new App();
+		const plugin = new MockHostPlugin(app as any, { id: "liber-voice" });
+		const controller = new DictationController(app as any, plugin as any);
+
+		const validTzf = new Uint8Array(32);
+		validTzf.set(new TextEncoder().encode("TZF7"));
+		await controller.modelStorage.saveModel("silero_vad.onnx", createMockVadBytes());
+		await controller.modelStorage.saveModel("en-ru-uk.tzf", validTzf);
+		await controller.refreshLocalState();
+
+		const captureStart = vi.spyOn(controller.audioCapture, "start").mockResolvedValue();
+		const capturePause = vi.spyOn(controller.audioCapture, "pause").mockResolvedValue();
+		const captureResume = vi.spyOn(controller.audioCapture, "resume").mockResolvedValue();
+		const captureStop = vi.spyOn(controller.audioCapture, "stop").mockResolvedValue();
+		vi.spyOn(controller.engine, "isInitialized").mockReturnValue(true);
+		vi.spyOn(controller.engine, "isModelLoaded").mockReturnValue(true);
+		const startSession = vi.spyOn(controller.engine, "startSession").mockResolvedValue("en");
+		const finishSession = vi.spyOn(controller.engine, "finishSession").mockResolvedValue([]);
+
+		await controller.startDictation();
+		expect(controller.getSnapshot().status).toBe("listening");
+		expect(captureStart).toHaveBeenCalledTimes(1);
+		expect(startSession).toHaveBeenCalledTimes(1);
+
+		await controller.pauseDictation();
+		expect(controller.getSnapshot().status).toBe("paused");
+		expect(capturePause).toHaveBeenCalledTimes(1);
+		expect(finishSession).not.toHaveBeenCalled();
+
+		// The main recording control's paused path is Resume, not a new start.
+		await controller.toggleDictation();
+		expect(controller.getSnapshot().status).toBe("listening");
+		expect(captureResume).toHaveBeenCalledTimes(1);
+		expect(captureStart).toHaveBeenCalledTimes(1);
+		expect(startSession).toHaveBeenCalledTimes(1);
+		expect(finishSession).not.toHaveBeenCalled();
+
+		await controller.stopDictation();
+		expect(controller.getSnapshot().status).toBe("idle");
+		expect(captureStop).toHaveBeenCalledTimes(1);
+		expect(finishSession).toHaveBeenCalledTimes(1);
+
+		await controller.dispose();
+	});
+
 	it("buffers audio during engine warmup, streams transcripts into active note, and records history", async () => {
 		const app = new App();
 		const note = new TFile("Journal.md");
@@ -473,8 +519,15 @@ describe("DictationController extended workflows", () => {
 
 		// Test explicit saveRecordedAudioToVault (deduplicated) + Daily Note embed + discardRecordedAudio
 		expect(await controller.saveRecordedAudioToVault()).toBeNull();
-		const internals = controller as unknown as { recordedChunks: Float32Array[] };
-		internals.recordedChunks = [new Float32Array(1600).fill(0.1)];
+		const internals = controller as unknown as {
+			audioSession: {
+				begin: () => void;
+				acceptChunk: (chunk: Float32Array) => boolean;
+				deactivate: () => void;
+			};
+		};
+		internals.audioSession.begin();
+		internals.audioSession.acceptChunk(new Float32Array(1600).fill(0.1));
 		plugin.settings.audioClipsFolder = "Saved Clips";
 		plugin.settings.embedAudioLink = true;
 		(controller as unknown as { patchSnapshot: (p: Record<string, unknown>) => void }).patchSnapshot({
@@ -507,7 +560,7 @@ describe("DictationController extended workflows", () => {
 		expect(controller.getSnapshot().fullText).toBe("Important voice memo.");
 
 		// Unsafe traversal folder path prevents writing WAV outside vault
-		internals.recordedChunks = [new Float32Array(1600).fill(0.1)];
+		internals.audioSession.acceptChunk(new Float32Array(1600).fill(0.1));
 		plugin.settings.audioClipsFolder = "../outside-vault";
 		expect(await controller.saveRecordedAudioToVault()).toBeNull();
 
@@ -528,7 +581,7 @@ describe("DictationController extended workflows", () => {
 			10
 		);
 		(controller as unknown as { historyEntries: typeof added }).historyEntries = added;
-		(controller as unknown as { sessionActive: boolean }).sessionActive = false;
+		internals.audioSession.deactivate();
 		(controller as unknown as { patchSnapshot: (p: Record<string, unknown>) => void }).patchSnapshot({
 			committedWords: [
 				{ text: "Meet", start: 0, end: 0.3 },
@@ -635,7 +688,6 @@ describe("DictationController extended workflows", () => {
 		lidCtrl.clearTranscript();
 		expect(lidCtrl.updateCommittedWord(0, "x")).toBe(false);
 		const lidPriv = lidCtrl as unknown as {
-			installedModelsCache: Set<string>;
 			lidConfirmed: boolean;
 			lidStep: number;
 			sessionLang: string;
@@ -676,8 +728,8 @@ describe("DictationController extended workflows", () => {
 		await new Promise((r) => setTimeout(r, 10));
 
 		// Missing target model throws in transcribeAudioFile
-		lidPriv.installedModelsCache.delete("en-ru-uk.tzf");
-		lidPriv.installedModelsCache.delete("fr-de.tzf");
+		await lidCtrl.deleteModelFile("en-ru-uk.tzf");
+		await lidCtrl.deleteModelFile("fr-de.tzf");
 		lidPlugin.settings.defaultLanguage = "en";
 		await expect(
 			lidCtrl.transcribeAudioFile({ name: "miss.wav", extension: "wav", data: wavSpeech })

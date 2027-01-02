@@ -2,7 +2,7 @@
 
 <div align="center">
     <p>
-        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.5-7f6df2?logo=obsidian" alt="Version 1.5.5"></a>
+        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.7-7f6df2?logo=obsidian" alt="Version 1.5.7"></a>
         <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-v1.13.4%2B-purple?logo=obsidian" alt="Obsidian minAppVersion: v1.13.4+"></a>
         <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
         <a href="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml"><img src="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml/badge.svg" alt="Node.js CI"></a>
@@ -86,7 +86,7 @@
 
 ## ✨ Highlights
 
-> See [CHANGELOG.md](CHANGELOG.md) for full release history (latest: **v1.5.5**).
+> See [CHANGELOG.md](CHANGELOG.md) for full release history (latest: **v1.5.7**).
 
 - **Separate Dictation Targets**: Choose `Dictate directly in active note` (live cursor streaming, side panel closed), `Dictate in side panel` (safe preview without editing the note), or `Toggle voice dictation` (uses your saved default mode)—without overwriting saved settings.
 - **Pause and Resume**: Pause microphone processing without ending the current TinyASR session, resume the same recording, or stop to finalize it before starting a new recording.
@@ -96,7 +96,7 @@
 - **Material 3 Audio Player & Transparent Storage**: Custom [`AudioPlayerBar`](src/components/shared/AudioPlayerBar.tsx) with scrubbing, `1x`–`2x` speed cycling, and clickable word-timestamp seeking via [`TimestampedTranscript`](src/components/stt/TimestampedTranscript.tsx). Recordings default to **Temporary** (`saveAudioClips: false`) with one-click `Save to vault`, `Download WAV`, and `Discard audio` controls plus a clickable `Folder:` picker.
 - **PKM Integration**: Active-note heading/title context biasing ([`ContextBiasService`](src/editor/ContextBiasService.ts)), 1-click Daily Note append ([`DailyNoteExportService`](src/editor/DailyNoteExportService.ts)), and span-safe conflict detection if you edit a note mid-dictation.
 - **10 Media Formats Offline**: `.wav`, `.mp3`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.flac`, `.webm`, `.mp4`, `.mov` with vault fuzzy picker, drag-and-drop, RTF readout, and local history (`history.json`).
-- **Security & Integrity Hardening**: HTTPS-only custom mirrors (blocking loopback and link-local metadata targets), `.` / `..` path-traversal guards, bounded gzip unpacking (`160 MB` ceiling), storage quota checks, header validation, and SHA-256 verification (`models-meta.json`).
+- **Security & Integrity Hardening**: HTTPS-only custom mirrors (blocking local/private/reserved hosts and redirects), `.` / `..` path-traversal guards, bounded model downloads and gzip unpacking (`160 MiB` ceilings), storage quota checks, header validation, upstream-pinned TinyASR runtime SHA-256 checks, and installed-file SHA-256 verification (`models-meta.json`).
 
 ---
 
@@ -170,7 +170,7 @@ All settings use Obsidian 1.13+'s declarative `getSettingDefinitions()` API so e
 | **Prefer Relaxed SIMD WASM** | `true` | Uses `tinyasr-relaxed.wasm` when validated by `WebAssembly.validate()` |
 | **Single-model memory saver** | `true` | Unloads the previous `.tzf` pack before loading another (~90–140 MB RAM) |
 | **Model download source** | `github` | `GitHub mirror`, `Hugging Face mirror`, or `Custom mirror URL` |
-| **Custom mirror URL** | `""` | Base HTTPS URL hosting TinyASR `.gz` files |
+| **Custom mirror URL** | `""` | Public HTTPS base URL; the server must allow browser CORS and not redirect |
 | **Model storage subfolder** | `models` | Subfolder inside `.obsidian/plugins/liber-stt/` holding unpacked models |
 
 ---
@@ -210,7 +210,7 @@ flowchart LR
 ### Architecture Layers
 1. **Microphone & Audio Capture ([`src/audio/`](src/audio/index.ts))**: `PlatformCapabilities`, `Resampler`, `AudioCaptureAdapter`, `AudioFileDecoder`.
 2. **TinyASR WASM & Storage ([`src/inference/`](src/inference/index.ts))**: `TinyAsrWasmBindings`, `TinyAsrWorkerScript`, `TinyAsrEngine`, `ModelStorageService`.
-3. **Editor, Services & Utils ([`src/editor/`](src/editor/index.ts), [`src/services/`](src/services/index.ts), [`src/utils/`](src/utils/path.ts))**: `EditorIntegrationService`, `DailyNoteExportService`, `ContextBiasService`, `TranscriptFormatter`, `DictationController`, `DictationHistoryService`, `WakeLockService`, `ViewSetupService`, `path.ts`, `gzip.ts`.
+3. **Editor, Services & Utils ([`src/editor/`](src/editor/index.ts), [`src/services/`](src/services/index.ts), [`src/utils/`](src/utils/path.ts))**: `EditorIntegrationService`, `DailyNoteExportService`, `ContextBiasService`, `TranscriptFormatter`, `DictationController`, `DictationAudioSession`, `ModelLibraryService`, `DictationHistoryService`, `WakeLockService`, `ViewSetupService`, `path.ts`, `gzip.ts`.
 4. **UI & Settings ([`src/views/`](src/views/SttSidebarView.ts), [`src/components/`](src/components/index.ts), [`src/settings/`](src/settings/SettingTab.ts))**: `SttSidebarView`, `SttRoot`, `DictationView`, `TranscribeView`, `ModelsView`, `AudioPlayerBar`, `TimestampedTranscript`, `ConfirmModal`, `VaultAudioPathModal`, `FolderSuggestModal`, `SttSettingTab`.
 
 ### Commands
@@ -234,8 +234,8 @@ npm run build                # Production bundle (dist/ & root) + size audit
 - **Language**: TypeScript 5.8+ (`strictNullChecks`, `noImplicitAny`, `noUncheckedIndexedAccess`)
 - **UI**: React 18 & scoped CSS isolation (`.liber-voice`)
 - **Toolchain & Linter**: **Vite+** (`vp`) + **ESLint 9** (`eslint-plugin-obsidianmd`)
-- **Tests**: **Vitest 5** (**17 suites, 81 tests**, **95.02%** stmts / **82.27%** branch / **95.42%** funcs / **96.79%** lines, plus real `node:worker_threads` + `tinyasr.wasm` verification)
-- **Bundler**: **esbuild** (~1.03 MB `main.js` / 2.00 MB limit, ~26.86 KB `styles.css` / 120 KB limit) audited by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs)
+- **Tests**: **Vitest 5**, including worker-thread and TinyASR WASM verification. CI enforces the coverage thresholds configured in [`vite.config.ts`](vite.config.ts), so test counts and percentages are taken from the current run instead of duplicated here.
+- **Bundler**: **esbuild** with production distribution size and asset-integrity ceilings enforced by [`check-bundle-size.mjs`](scripts/check-bundle-size.mjs); generated bundle sizes are intentionally not hard-coded in this document.
 
 ---
 

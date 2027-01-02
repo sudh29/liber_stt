@@ -224,12 +224,14 @@ describe("SttSidebarView and shared components", () => {
 
 	it("opens and closes SttSidebarView cleanly with ViewSetupService", async () => {
 		const app = new App();
-		const snapshot = makeSnapshot();
+		let snapshot = makeSnapshot();
 		const plugin = new TestPlugin(app as any, { id: "liber-voice" });
 		URL.createObjectURL = vi.fn(() => "blob:wav-url");
 		URL.revokeObjectURL = vi.fn();
 		let capturedMissingHandler: ((f: string) => void) | null = null;
 		let capturedDlListener: ((p: unknown) => void) | null = null;
+		let capturedSnapshotListener: ((next: typeof snapshot) => void) | null = null;
+		let hasRequiredModels = true;
 		plugin.controller = {
 			editorService: {
 				insertAtCurrentCursor: vi.fn(),
@@ -239,7 +241,10 @@ describe("SttSidebarView and shared components", () => {
 				clearHistory: vi.fn().mockResolvedValue(undefined),
 			},
 			getSnapshot: () => snapshot,
-			subscribe: () => () => {},
+			subscribe: (fn: (next: typeof snapshot) => void) => {
+				capturedSnapshotListener = fn;
+				return () => {};
+			},
 			subscribeDownloads: (fn: (p: unknown) => void) => {
 				capturedDlListener = fn;
 				return () => {};
@@ -252,7 +257,7 @@ describe("SttSidebarView and shared components", () => {
 			getCapabilities: () => makeCapabilities(),
 			getInstalledModelNames: () => new Set<string>(["silero_vad.onnx", "en-ru-uk.tzf"]),
 			getDownloadProgress: () => null,
-			hasRequiredModelsLocally: () => true,
+			hasRequiredModelsLocally: () => hasRequiredModels,
 			resolveTargetModelFile: () => "en-ru-uk.tzf",
 			getHistory: () => [
 				{
@@ -266,6 +271,9 @@ describe("SttSidebarView and shared components", () => {
 				},
 			],
 			toggleDictation: vi.fn().mockResolvedValue(undefined),
+			stopDictation: vi.fn().mockResolvedValue(undefined),
+			pauseDictation: vi.fn().mockResolvedValue(undefined),
+			resumeDictation: vi.fn().mockResolvedValue(undefined),
 			selectLanguage: vi.fn(),
 			selectMicrophone: vi.fn(),
 			refreshInputDevices: vi.fn().mockResolvedValue(undefined),
@@ -327,6 +335,32 @@ describe("SttSidebarView and shared components", () => {
 		// Exercise Dictate tab handlers wired in SttRoot
 		const micBtn = viewContent.querySelector(".liber-voice-mic-fab") as HTMLButtonElement | null;
 		micBtn?.click();
+		await act(async () => {
+			snapshot = { ...snapshot, status: "listening" };
+			capturedSnapshotListener?.(snapshot);
+		});
+		const pauseBtn = viewContent.querySelector('button[aria-label="Pause"]') as HTMLButtonElement | null;
+		expect(pauseBtn).not.toBeNull();
+		await act(async () => {
+			pauseBtn?.click();
+		});
+		expect(plugin.controller.pauseDictation).toHaveBeenCalledTimes(1);
+		await act(async () => {
+			snapshot = { ...snapshot, status: "paused" };
+			capturedSnapshotListener?.(snapshot);
+		});
+		const resumeBtn = viewContent.querySelector('button[aria-label="Resume"]') as HTMLButtonElement | null;
+		expect(resumeBtn).not.toBeNull();
+		await act(async () => {
+			resumeBtn?.click();
+		});
+		expect(plugin.controller.resumeDictation).toHaveBeenCalledTimes(1);
+		const stopBtn = viewContent.querySelector('button[aria-label="Stop dictation"]') as HTMLButtonElement | null;
+		expect(stopBtn).not.toBeNull();
+		await act(async () => {
+			stopBtn?.click();
+		});
+		expect(plugin.controller.stopDictation).toHaveBeenCalledTimes(1);
 		for (const sel of Array.from(viewContent.querySelectorAll("select"))) {
 			const opts = Array.from(sel.options).map((o) => o.value);
 			if (opts.includes("mic-2")) {
@@ -417,14 +451,51 @@ describe("SttSidebarView and shared components", () => {
 		}
 
 		// Exercise Transcribe tab handlers wired in SttRoot
+		await act(async () => {
+			snapshot = { ...snapshot, status: "idle" };
+			capturedSnapshotListener?.(snapshot);
+		});
+		await act(async () => {
+			(viewContent.querySelector('button[aria-label="Refresh microphones"]') as HTMLButtonElement | null)?.click();
+		});
+		expect(plugin.controller.refreshInputDevices).toHaveBeenCalled();
+		const modeButton = Array.from(viewContent.querySelectorAll("button")).find((button) =>
+			button.textContent?.trim().startsWith("Mode:") ?? false
+		);
+		await act(async () => {
+			modeButton?.click();
+			await Promise.resolve();
+		});
+		expect(plugin.settings.insertionMode).toBe("commit-only");
+		await act(async () => {
+			viewContent.querySelector('button[aria-label="Dictate"]')?.click();
+			hasRequiredModels = false;
+			snapshot = { ...snapshot };
+			capturedSnapshotListener?.(snapshot);
+			capturedDlListener?.({
+				file: "en-ru-uk.tzf",
+				loadedBytes: 1024,
+				totalBytes: 2048,
+				phase: "downloading",
+			});
+		});
+		const cancelDownloadButton = viewContent.querySelector(
+			".liber-voice-download-box button"
+		) as HTMLButtonElement | null;
+		expect(cancelDownloadButton).not.toBeNull();
+		await act(async () => {
+			cancelDownloadButton?.click();
+		});
+		expect(plugin.controller.cancelActiveDownload).toHaveBeenCalledTimes(1);
 		const navTranscribe = viewContent.querySelector(`button[aria-label="${t("nav.transcribe")}"]`) as HTMLButtonElement;
 		await act(async () => {
 			navTranscribe?.click();
 		});
 		await act(async () => {
 			Array.from(viewContent.querySelectorAll("button"))
-				.find((b) => /pick vault audio file/i.test(b.textContent ?? ""))
+				.find((b) => /enter vault audio path/i.test(b.textContent ?? ""))
 				?.click();
+			await Promise.resolve();
 		});
 		expect(plugin.controller.transcribeAudioFile).toHaveBeenCalled();
 		for (const pat of [/insert/i, /daily/i, /create note|new note/i, /clear/i]) {
