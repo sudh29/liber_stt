@@ -11,7 +11,7 @@
     </p>
     <p>A privacy-first, 100% on-device <strong>speech-to-text (STT)</strong> dictation and audio transcription plugin for Obsidian. Powered by Telegram's TinyASR running locally inside a single-threaded WebAssembly worker with zero cloud API keys, zero background telemetry, and offline parity across Desktop Linux, Android, and iPadOS.</p>
     <br>
-    <a href="./images/banner.svg"><img src="./images/banner.svg" alt="Liber Voice Architecture Overview" width="850"></a>
+    <a href="./images/banner%20(1).svg"><img src="./images/banner%20(1).svg" alt="Liber Voice Architecture Overview" width="850"></a>
 </div>
 
 ---
