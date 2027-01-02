@@ -3,6 +3,7 @@
 All notable changes to **Liber Voice** (`liber-stt`) are documented in this file.
 
 ## [1.5.7] - 2027-01-02
+- **Clipboard privacy**: Removed browser clipboard APIs and the legacy copy fallback; transcript copy now uses a selected, read-only field and requires a user-initiated platform copy action.
 - **Pinned TinyASR runtime integrity**: Verify the 38 language packs plus TinyLID and TinyPAR against upstream SHA-256 digests before installation.
 - **Bounded model downloads**: Cap model responses at 160 MiB and use a preallocated/growing stream buffer to avoid the previous chunks-plus-merged memory peak.
 - **Custom mirror hardening**: Reject local/private/reserved hosts and redirects; custom mirrors must support browser CORS.

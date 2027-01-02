@@ -21,10 +21,6 @@ describe("DictationView", () => {
 		if (typeof HTMLMediaElement !== "undefined") {
 			HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
 		}
-		Object.defineProperty(navigator, "clipboard", {
-			configurable: true,
-			value: { writeText: vi.fn().mockResolvedValue(undefined) },
-		});
 	});
 
 	afterEach(async () => {

@@ -15,8 +15,8 @@ import type {
 	SttSettings,
 } from "@/types";
 import { t } from "@/utils/i18n/i18n";
-import { copyTextToClipboard } from "@/utils/ui/clipboard";
 import { AudioPlayerBar } from "@/components/shared/AudioPlayerBar";
+import { ManualCopyDialog } from "@/components/shared/ManualCopyDialog";
 import { TimestampedTranscript } from "./TimestampedTranscript";
 import "./DictationView.css";
 
@@ -100,7 +100,7 @@ export function DictationView({
 	const ringRef = React.useRef<HTMLDivElement>(null);
 	const scrollRef = React.useRef<HTMLDivElement>(null);
 	const audioRef = React.useRef<HTMLAudioElement>(null);
-	const [copiedNotice, setCopiedNotice] = React.useState(false);
+	const [manualCopyText, setManualCopyText] = React.useState<string | null>(null);
 	const [activeTimeSec, setActiveTimeSec] = React.useState<number | null>(null);
 	const [editingFolder, setEditingFolder] = React.useState(false);
 	const [folderDraft, setFolderDraft] = React.useState(settings.audioClipsFolder);
@@ -179,13 +179,9 @@ export function DictationView({
 				? "Sentences"
 				: "Manual";
 
-	const handleCopy = async () => {
-		if (!snapshot.fullText.trim()) return;
-		const ok = await copyTextToClipboard(snapshot.fullText.trim());
-		if (ok) {
-			setCopiedNotice(true);
-			window.setTimeout(() => setCopiedNotice(false), 1600);
-		}
+	const handleCopy = () => {
+		const text = snapshot.fullText.trim();
+		if (text) setManualCopyText(text);
 	};
 
 	const handleSeekWord = (seconds: number) => {
@@ -587,11 +583,9 @@ export function DictationView({
 				<button
 					type="button"
 					disabled={!snapshot.fullText.trim()}
-					onClick={() => {
-						void handleCopy();
-					}}
+					onClick={handleCopy}
 				>
-					{copiedNotice ? t("common.copied") : t("common.copy")}
+					{t("common.copy")}
 				</button>
 				<button
 					type="button"
@@ -601,6 +595,9 @@ export function DictationView({
 					{t("common.clear")}
 				</button>
 			</div>
+			{manualCopyText !== null ? (
+				<ManualCopyDialog text={manualCopyText} onClose={() => setManualCopyText(null)} />
+			) : null}
 		</div>
 	);
 }

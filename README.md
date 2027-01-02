@@ -11,7 +11,7 @@
     </p>
     <p>A privacy-first, 100% on-device <strong>speech-to-text (STT)</strong> dictation and audio transcription plugin for Obsidian. Powered by Telegram's TinyASR running locally inside a single-threaded WebAssembly worker with zero cloud API keys, zero background telemetry, and offline parity across Desktop Linux, Android, and iPadOS.</p>
     <br>
-    <a href="./images/banner.svg"><img src="./images/banner.svg" alt="Liber Voice Architecture Overview" width="850"></a>
+    <a href="./images/banner%20(1).svg"><img src="./images/banner%20(1).svg" alt="Liber Voice Architecture Overview" width="850"></a>
 </div>
 
 ---
@@ -124,7 +124,7 @@ On Desktop, clicking (or pressing <kbd>Enter</kbd>/<kbd>Space</kbd> on) the stat
 - **Zero background network requests**: Nothing is downloaded on startup; models are fetched only when you explicitly click download.
 - **Local-only inference**: Microphone audio and media files are processed strictly on-device in WebAssembly and never leave Obsidian.
 - **Vault file paths**: The audio picker ([`VaultAudioPathModal`](src/components/modal/VaultAudioPathModal.ts)) resolves only the path you enter (or the supported active file path it pre-fills); it does not enumerate vault files or folders. Audio contents are read only after you select a file, and paths/audio stay on-device. The recordings-folder picker uses only suggested/current paths and does not enumerate the vault.
-- **Clipboard access**: Clipboard writes happen only after you click **Copy** (`navigator.clipboard.writeText`, with a legacy `execCommand("copy")` fallback). The plugin never reads existing clipboard contents.
+- **No programmatic clipboard access**: Transcript actions open a selected, read-only text field. You must use your platform copy shortcut or text-selection menu; Liber Voice does not read clipboard contents or write to the clipboard directly.
 
 ---
 

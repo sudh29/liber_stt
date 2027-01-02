@@ -7,42 +7,12 @@ import { ViewSetupService } from "@/services/ViewSetupService";
 import { WakeLockService } from "@/services/WakeLockService";
 import { SttSidebarView } from "@/views/SttSidebarView";
 import { t, tWithParams } from "@/utils/i18n/i18n";
-import { copyTextToClipboard } from "@/utils/ui/clipboard";
 
 describe("UI Utilities & ViewSetupService", () => {
 	it("resolves i18n strings and parameter interpolation", () => {
 		expect(t("nav.dictate")).toBe("Dictate");
 		expect(t("missing.key")).toBe("missing.key");
 		expect(tWithParams("notice.modelDownloaded", { file: "en-ru-uk.tzf" })).toContain("en-ru-uk.tzf");
-	});
-
-	it("copies text via navigator.clipboard or execCommand fallback", async () => {
-		const writeText = vi.fn().mockResolvedValue(undefined);
-		Object.defineProperty(navigator, "clipboard", {
-			value: { writeText },
-			configurable: true,
-		});
-		expect(await copyTextToClipboard("hello")).toBe(true);
-		expect(writeText).toHaveBeenCalledWith("hello");
-
-		Object.defineProperty(navigator, "clipboard", {
-			value: { writeText: vi.fn().mockRejectedValue(new Error("blocked")) },
-			configurable: true,
-		});
-		(document as any).execCommand = vi.fn().mockReturnValue(true);
-		expect(await copyTextToClipboard("fallback")).toBe(true);
-
-		(document as any).execCommand = vi.fn(() => {
-			throw new Error("execCommand failed");
-		});
-		expect(await copyTextToClipboard("fail")).toBe(false);
-
-		Object.defineProperty(navigator, "clipboard", {
-			value: undefined,
-			configurable: true,
-		});
-		(document as any).execCommand = undefined;
-		expect(await copyTextToClipboard("no-api")).toBe(false);
 	});
 
 	it("mounts SttRoot inside Obsidian leaf container via ViewSetupService and falls back without view-header", async () => {
