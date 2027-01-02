@@ -1,6 +1,6 @@
 {
 	"name": "liber-stt",
-	"version": "1.5.6",
+	"version": "1.5.7",
 	"description": "Liber Voice — on-device speech-to-text (STT) dictation and audio transcription for Obsidian.",
 	"main": "main.js",
 	"type": "module",

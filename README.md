@@ -2,7 +2,7 @@
 
 <div align="center">
     <p>
-        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.6-7f6df2?logo=obsidian" alt="Version 1.5.6"></a>
+        <a href="manifest.json"><img src="https://img.shields.io/badge/version-1.5.7-7f6df2?logo=obsidian" alt="Version 1.5.7"></a>
         <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-v1.13.4%2B-purple?logo=obsidian" alt="Obsidian minAppVersion: v1.13.4+"></a>
         <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
         <a href="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml"><img src="https://github.com/sudh29/liber_voice/actions/workflows/lint.yml/badge.svg" alt="Node.js CI"></a>
@@ -86,7 +86,7 @@
 
 ## ✨ Highlights
 
-> See [CHANGELOG.md](CHANGELOG.md) for full release history (latest: **v1.5.6**).
+> See [CHANGELOG.md](CHANGELOG.md) for full release history (latest: **v1.5.7**).
 
 - **Separate Dictation Targets**: Choose `Dictate directly in active note` (live cursor streaming, side panel closed), `Dictate in side panel` (safe preview without editing the note), or `Toggle voice dictation` (uses your saved default mode)—without overwriting saved settings.
 - **Pause and Resume**: Pause microphone processing without ending the current TinyASR session, resume the same recording, or stop to finalize it before starting a new recording.
